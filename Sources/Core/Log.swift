@@ -5,8 +5,8 @@ import os
 /// while nobody is watching Console.app still leaves a trail.
 enum Log {
 
-    private static let logger = Logger(subsystem: "com.alexspitz.blurt", category: "app")
-    private static let queue = DispatchQueue(label: "com.alexspitz.blurt.log")
+    private static let logger = Logger(subsystem: "com.alexspitz.sensen", category: "app")
+    private static let queue = DispatchQueue(label: "com.alexspitz.sensen.log")
     private static let maxBytes = 512 * 1024
 
     nonisolated(unsafe) static var echoToStdout = false

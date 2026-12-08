@@ -158,7 +158,7 @@ final class AppCoordinator: ObservableObject {
             beginModelDownload()
         }
 
-        // One-shot verification hook: `defaults write com.alexspitz.blurt
+        // One-shot verification hook: `defaults write com.alexspitz.sensen
         // debugGazeProbe -bool true`, relaunch, park the pointer somewhere,
         // and the result of a real gaze acquisition lands in the log. Exists
         // because a terminal-launched process cannot hold the Accessibility
@@ -345,7 +345,7 @@ final class AppCoordinator: ObservableObject {
                 return
             }
             guard permissions.microphone.isGranted else {
-                hud.show(.message("Blurt needs microphone access"), autoHideAfter: 3)
+                hud.show(.message("Sensen needs microphone access"), autoHideAfter: 3)
                 return
             }
             controller.startRecording()
@@ -665,7 +665,7 @@ final class AppCoordinator: ObservableObject {
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
 
-        var lines = ["# Blurt transcripts", ""]
+        var lines = ["# Sensen transcripts", ""]
         for entry in history.sorted(by: { $0.date < $1.date }) {
             lines.append("## \(formatter.string(from: entry.date))")
             if entry.recovered { lines.append("*(recovered after a crash)*") }

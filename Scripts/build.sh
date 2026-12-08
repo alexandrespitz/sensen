@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Blurt into dist/Blurt.app and signs it.
+# Builds Sensen into dist/Sensen.app and signs it.
 #
 # Signing matters more than it looks: macOS remembers permission grants
 # (Accessibility, microphone) against the app's signing identity. The build is
@@ -14,38 +14,38 @@ ROOT="$PWD"
 CLI_ONLY=false
 [[ "${1:-}" == "--cli-only" ]] && CLI_ONLY=true
 
-BUNDLE_ID="com.alexspitz.blurt"
+BUNDLE_ID="com.alexspitz.sensen"
 CERT_NAME="${BLURT_CERT_NAME:-Blurt Dev}"
 
 echo "==> Generating the Xcode project"
 xcodegen generate --quiet
 
 if $CLI_ONLY; then
-  echo "==> Building blurt-cli"
+  echo "==> Building sensen-cli"
   xcodebuild build \
-    -project Blurt.xcodeproj \
-    -scheme BlurtCLI \
+    -project Sensen.xcodeproj \
+    -scheme SensenCLI \
     -configuration Debug \
     -derivedDataPath build \
     -destination 'platform=macOS,arch=arm64' \
     -quiet
-  echo "==> Built build/Build/Products/Debug/blurt-cli"
+  echo "==> Built build/Build/Products/Debug/sensen-cli"
   exit 0
 fi
 
-echo "==> Building Blurt (Release)"
+echo "==> Building Sensen (Release)"
 xcodebuild build \
-  -project Blurt.xcodeproj \
-  -scheme Blurt \
+  -project Sensen.xcodeproj \
+  -scheme Sensen \
   -configuration Release \
   -derivedDataPath build \
   -destination 'platform=macOS,arch=arm64' \
   -quiet
 
-APP="build/Build/Products/Release/Blurt.app"
+APP="build/Build/Products/Release/Sensen.app"
 [[ -d "$APP" ]] || { echo "Build produced no app bundle at $APP"; exit 1; }
 
-echo "==> Staging dist/Blurt.app"
+echo "==> Staging dist/Sensen.app"
 rm -rf dist
 mkdir -p dist
 cp -R "$APP" dist/
@@ -66,7 +66,7 @@ if security find-certificate -c "$CERT_NAME" "$SIGN_KEYCHAIN" >/dev/null 2>&1; t
   perl -e 'alarm 30; exec @ARGV' codesign --force --deep \
     --sign "$CERT_NAME" --keychain "$SIGN_KEYCHAIN" --timestamp=none \
     --requirements "=designated => identifier \"$BUNDLE_ID\" and certificate leaf = H\"$CERT_SHA1\"" \
-    dist/Blurt.app || {
+    dist/Sensen.app || {
     echo "ERROR: signing failed or timed out."
     echo "       Run 'make cert' to (re)create the prompt-free signing keychain."
     echo "       Do NOT ship ad-hoc: permission grants reset on every build."
@@ -75,12 +75,12 @@ if security find-certificate -c "$CERT_NAME" "$SIGN_KEYCHAIN" >/dev/null 2>&1; t
 else
   echo "==> No '$CERT_NAME' identity — signing ad-hoc."
   echo "    Run 'make cert' once to stop permission grants resetting per build."
-  codesign --force --deep --sign "-" --timestamp=none dist/Blurt.app
+  codesign --force --deep --sign "-" --timestamp=none dist/Sensen.app
 fi
 
-codesign -dv dist/Blurt.app 2>&1 | sed 's/^/    /'
-codesign -d -r- dist/Blurt.app 2>&1 | grep designated | sed 's/^/    /'
+codesign -dv dist/Sensen.app 2>&1 | sed 's/^/    /'
+codesign -d -r- dist/Sensen.app 2>&1 | grep designated | sed 's/^/    /'
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
-  dist/Blurt.app/Contents/Info.plist)
-echo "==> Blurt $VERSION is ready at $ROOT/dist/Blurt.app"
+  dist/Sensen.app/Contents/Info.plist)
+echo "==> Sensen $VERSION is ready at $ROOT/dist/Sensen.app"

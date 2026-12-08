@@ -2,7 +2,7 @@ import Foundation
 import ServiceManagement
 
 /// Start-at-login, via the modern API. Registration records the app's current
-/// path, so it wants Blurt to be living in /Applications.
+/// path, so it wants Sensen to be living in /Applications.
 enum LaunchAtLoginService {
 
     static var isEnabled: Bool {

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main
-struct BlurtApp: App {
+struct SensenApp: App {
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @ObservedObject private var coordinator = AppCoordinator.shared
@@ -27,10 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard instanceGuard.acquire() else {
             let alert = NSAlert()
-            alert.messageText = "Blurt is already running"
+            alert.messageText = "Sensen is already running"
             alert.informativeText =
                 "Look for the microphone icon in the menu bar. If it is not there, "
-                + "force-quit the other copy and open Blurt again."
+                + "force-quit the other copy and open Sensen again."
             alert.alertStyle = .warning
             alert.runModal()
             NSApp.terminate(nil)
@@ -77,7 +77,7 @@ final class DashboardWindowController {
         let hosting = NSHostingController(
             rootView: DashboardView(coordinator: AppCoordinator.shared))
         let window = NSWindow(contentViewController: hosting)
-        window.title = "Blurt"
+        window.title = "Sensen"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false

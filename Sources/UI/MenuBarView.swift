@@ -36,7 +36,7 @@ struct MenuBarView: View {
 
         Divider()
 
-        Button("Quit Blurt") {
+        Button("Quit Sensen") {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")

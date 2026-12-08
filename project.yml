@@ -1,4 +1,4 @@
-name: Blurt
+name: Sensen
 
 options:
   bundleIdPrefix: com.alexspitz
@@ -32,7 +32,7 @@ settings:
     SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
 
 targets:
-  Blurt:
+  Sensen:
     type: application
     platform: macOS
     sources:
@@ -47,14 +47,14 @@ targets:
         product: FluidAudio
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.blurt
-        PRODUCT_NAME: Blurt
+        PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.sensen
+        PRODUCT_NAME: Sensen
         COMBINE_HIDPI_IMAGES: YES
     info:
-      path: Generated/Blurt-Info.plist
+      path: Generated/Sensen-Info.plist
       properties:
-        CFBundleName: Blurt
-        CFBundleDisplayName: Blurt
+        CFBundleName: Sensen
+        CFBundleDisplayName: Sensen
         CFBundleIconFile: AppIcon
         CFBundlePackageType: APPL
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -63,11 +63,11 @@ targets:
         LSMinimumSystemVersion: "14.0"
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: "MIT licensed. Local-only dictation — no audio or text leaves this Mac."
-        NSMicrophoneUsageDescription: "Blurt records audio only while you dictate, and transcribes it entirely on this Mac."
+        NSMicrophoneUsageDescription: "Sensen records audio only while you dictate, and transcribes it entirely on this Mac."
         NSSupportsAutomaticTermination: false
         NSSupportsSuddenTermination: false
 
-  BlurtCLI:
+  SensenCLI:
     type: tool
     platform: macOS
     sources:
@@ -79,10 +79,10 @@ targets:
         product: FluidAudio
     settings:
       base:
-        PRODUCT_NAME: blurt-cli
-        PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.blurt.cli
+        PRODUCT_NAME: sensen-cli
+        PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.sensen.cli
 
-  BlurtTests:
+  SensenTests:
     type: bundle.unit-test
     platform: macOS
     sources:
@@ -90,24 +90,24 @@ targets:
       - path: Tests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.blurt.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.sensen.tests
         GENERATE_INFOPLIST_FILE: YES
 
 schemes:
-  Blurt:
+  Sensen:
     build:
       targets:
-        Blurt: all
-        BlurtCLI: all
+        Sensen: all
+        SensenCLI: all
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - BlurtTests
-  BlurtCLI:
+        - SensenTests
+  SensenCLI:
     build:
       targets:
-        BlurtCLI: all
+        SensenCLI: all
     run:
       config: Debug

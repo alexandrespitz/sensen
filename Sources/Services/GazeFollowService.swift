@@ -17,7 +17,7 @@ final class GazeFollowService {
     private let dwellTolerance: CGFloat = 14
     private let pollInterval = 0.25
 
-    private let queue = DispatchQueue(label: "com.alexspitz.blurt.gaze.follow", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.alexspitz.sensen.gaze.follow", qos: .userInitiated)
     private var timer: DispatchSourceTimer?
     private var lastPointer: CGPoint?
     /// Where the pointer was when the current target was acquired — moving

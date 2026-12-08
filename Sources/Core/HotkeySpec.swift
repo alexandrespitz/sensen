@@ -33,7 +33,7 @@ struct HotkeySpec: Equatable, Hashable {
         id: "rightOption", displayName: "Right Option", symbol: "⌥",
         keyCode: 61, deviceMask: rightOptionBit,
         note: "On French/AZERTY layouts this key also types AltGr characters. "
-            + "Blurt passes it through, so typing still works, but the mic "
+            + "Sensen passes it through, so typing still works, but the mic "
             + "briefly turns on. Pick Fn or F13 if that bothers you.")
 
     static let rightCommand = HotkeySpec(

@@ -25,7 +25,7 @@ struct GeneralTab: View {
     private var microphoneCard: some View {
         SectionCard(
             title: "Microphone & language",
-            subtitle: "Which mic Blurt listens to, and whether to pin one language."
+            subtitle: "Which mic Sensen listens to, and whether to pin one language."
         ) {
             Picker("Microphone", selection: $coordinator.inputDeviceUID) {
                 Text("System default").tag(String?.none)
@@ -65,7 +65,7 @@ struct GeneralTab: View {
     private var learningCard: some View {
         SectionCard(
             title: "Learning",
-            subtitle: "Blurt gets better the more you fix it — all of it on this Mac, none of it uploaded."
+            subtitle: "Sensen gets better the more you fix it — all of it on this Mac, none of it uploaded."
         ) {
             if let learned = coordinator.justLearned {
                 HStack(spacing: 8) {
@@ -111,7 +111,7 @@ struct GeneralTab: View {
                 Text("Corrections")
                     .font(.system(size: 12, weight: .medium))
                 Text(
-                    "Exact replacements. Add your own, or let Blurt learn them: fix the "
+                    "Exact replacements. Add your own, or let Sensen learn them: fix the "
                     + "same word twice while editing a transcript in History and the rule "
                     + "appears here."
                 )
@@ -233,7 +233,7 @@ struct GeneralTab: View {
     private var permissionsCard: some View {
         SectionCard(
             title: "Permissions",
-            subtitle: "Blurt needs both to work. Grants take effect immediately — no restart."
+            subtitle: "Sensen needs both to work. Grants take effect immediately — no restart."
         ) {
             permissionRow(
                 name: "Microphone",
@@ -257,7 +257,7 @@ struct GeneralTab: View {
                 Divider()
                 permissionRow(
                     name: "Input Monitoring",
-                    detail: "This Mac also wants this one before it will let Blurt watch for the key.",
+                    detail: "This Mac also wants this one before it will let Sensen watch for the key.",
                     access: coordinator.permissions.inputMonitoring,
                     grant: { coordinator.permissionsService.requestInputMonitoring() },
                     pane: .inputMonitoring)
@@ -319,7 +319,7 @@ struct GeneralTab: View {
             if coordinator.tapStatus != .running {
                 Text(
                     coordinator.tapStatus == .notPermitted
-                        ? "Blurt cannot watch the keyboard yet — grant Accessibility above."
+                        ? "Sensen cannot watch the keyboard yet — grant Accessibility above."
                         : "Keyboard watching is starting up…"
                 )
                 .font(.system(size: 11))
@@ -337,7 +337,7 @@ struct GeneralTab: View {
             Toggle(isOn: $coordinator.autoPaste) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Paste automatically after dictating")
-                    Text("The text is always copied. With this on, Blurt also types ⌘V for you.")
+                    Text("The text is always copied. With this on, Sensen also types ⌘V for you.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -356,7 +356,7 @@ struct GeneralTab: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Gaze Mode — look, talk, done")
                     Text(
-                        "Hands-free: Blurt listens continuously and your pauses cut the "
+                        "Hands-free: Sensen listens continuously and your pauses cut the "
                         + "sentences. Look at a text box — even a specific one, like a search "
                         + "bar versus a message bar — and it becomes the outlined target. "
                         + "Nothing is clicked and no windows move; what you say simply lands "
@@ -418,8 +418,8 @@ struct GeneralTab: View {
 
             Toggle(isOn: $coordinator.launchAtLogin) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Start Blurt when I log in")
-                    Text("Works best once Blurt lives in your Applications folder.")
+                    Text("Start Sensen when I log in")
+                    Text("Works best once Sensen lives in your Applications folder.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -444,12 +444,12 @@ struct GeneralTab: View {
             HStack {
                 Button("Show Data Folder") { coordinator.revealDataFolder() }
                 Spacer()
-                Button("Delete All Blurt Data…", role: .destructive) {
+                Button("Delete All Sensen Data…", role: .destructive) {
                     confirmingDeleteAll = true
                 }
             }
             .confirmationDialog(
-                "Delete everything Blurt has stored?",
+                "Delete everything Sensen has stored?",
                 isPresented: $confirmingDeleteAll
             ) {
                 Button("Delete All Data", role: .destructive) {
@@ -472,7 +472,7 @@ struct GeneralTab: View {
         SectionCard(title: "Privacy") {
             Text(
                 "Speech is transcribed on this Mac by NVIDIA's Parakeet v3 model, running on the "
-                + "Neural Engine. Blurt never uploads your audio or your text. The only time it "
+                + "Neural Engine. Sensen never uploads your audio or your text. The only time it "
                 + "uses the network is the one-off model download."
             )
             .font(.system(size: 11.5))

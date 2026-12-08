@@ -124,7 +124,7 @@ struct HistoryTab: View {
                     Image(systemName: "pencil")
                 }
                 .buttonStyle(.borderless)
-                .help("Edit — fixing the same word twice teaches Blurt a rule")
+                .help("Edit — fixing the same word twice teaches Sensen a rule")
 
                 Button {
                     coordinator.deleteHistory(id: entry.id)
@@ -188,13 +188,13 @@ struct HistoryTab: View {
         }
     }
 
-    /// Editing a transcript is also how Blurt learns: the diff between what
+    /// Editing a transcript is also how Sensen learns: the diff between what
     /// it wrote and what you meant feeds the correction rules.
     private func editSheet(_ entry: HistoryEntry) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Edit transcript")
                 .font(.system(size: 14, weight: .semibold))
-            Text("Fix the same word in two different transcripts and Blurt starts fixing it for you.")
+            Text("Fix the same word in two different transcripts and Sensen starts fixing it for you.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
 

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-CLI="build/Build/Products/Debug/blurt-cli"
+CLI="build/Build/Products/Debug/sensen-cli"
 [[ -x "$CLI" ]] || { echo "Build the CLI first: make cli"; exit 1; }
 [[ -f Fixtures/en_short.wav ]] || { echo "Generate fixtures first: make fixtures"; exit 1; }
 

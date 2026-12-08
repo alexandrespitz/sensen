@@ -4,7 +4,7 @@ import ApplicationServices
 import Foundation
 import IOKit.hid
 
-/// The three system permissions Blurt may need, and the shortest path to
+/// The three system permissions Sensen may need, and the shortest path to
 /// granting each one.
 final class PermissionsService {
 

@@ -33,7 +33,7 @@ final class EventTapService {
     private var machPort: CFMachPort?
     private var source: CFRunLoopSource?
 
-    private let timerQueue = DispatchQueue(label: "com.alexspitz.blurt.hotkey.timers")
+    private let timerQueue = DispatchQueue(label: "com.alexspitz.sensen.hotkey.timers")
     private var holdTimer: DispatchSourceTimer?
     private var maxTimer: DispatchSourceTimer?
     private var watchdog: DispatchSourceTimer?
@@ -64,7 +64,7 @@ final class EventTapService {
             return
         }
         let t = Thread { [weak self] in self?.threadMain() }
-        t.name = "com.alexspitz.blurt.eventtap"
+        t.name = "com.alexspitz.sensen.eventtap"
         t.qualityOfService = .userInteractive
         thread = t
         lock.unlock()

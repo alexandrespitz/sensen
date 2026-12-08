@@ -17,7 +17,7 @@ final class RecordingController {
         case failed(String)
     }
 
-    private let queue = DispatchQueue(label: "com.alexspitz.blurt.pipeline", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.alexspitz.sensen.pipeline", qos: .userInitiated)
     private let recorder = RecorderEngine()
     private let worker: TranscriptionWorker
     private let history: HistoryStore

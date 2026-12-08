@@ -56,7 +56,7 @@ enum WavRecovery {
         }
 
         guard tag(0) == "RIFF", tag(8) == "WAVE", tag(12) == "fmt ", tag(36) == "data" else {
-            return .invalid("not a Blurt WAV layout")
+            return .invalid("not a Sensen WAV layout")
         }
         guard u16(20) == 1 else { return .invalid("not PCM") }
 

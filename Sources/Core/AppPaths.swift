@@ -1,14 +1,14 @@
 import Foundation
 
-/// Where Blurt keeps its data, and the permissions/exclusions that apply to it.
+/// Where Sensen keeps its data, and the permissions/exclusions that apply to it.
 ///
-/// Everything lives under `~/Library/Application Support/Blurt` with 0700 on
+/// Everything lives under `~/Library/Application Support/Sensen` with 0700 on
 /// directories and 0600 on files. Audio is excluded from Time Machine — the
 /// exclusion is re-applied on every create and move because macOS drops the
 /// resource value during common file operations.
 enum AppPaths {
 
-    static let appName = "Blurt"
+    static let appName = "Sensen"
 
     /// Overridable so the CLI and tests can run against a scratch directory.
     nonisolated(unsafe) static var rootOverride: URL?
@@ -25,8 +25,8 @@ enum AppPaths {
     static var quarantine: URL { recordings.appendingPathComponent("quarantine", isDirectory: true) }
     static var historyFile: URL { root.appendingPathComponent("history.json") }
     static var vocabularyFile: URL { root.appendingPathComponent("vocabulary.json") }
-    static var lockFile: URL { root.appendingPathComponent("blurt.lock") }
-    static var logFile: URL { root.appendingPathComponent("blurt.log") }
+    static var lockFile: URL { root.appendingPathComponent("sensen.lock") }
+    static var logFile: URL { root.appendingPathComponent("sensen.log") }
 
     static var allDirectories: [URL] { [root, recordings, inflight, done, quarantine] }
 
@@ -34,7 +34,7 @@ enum AppPaths {
     @discardableResult
     static func ensure() -> Bool {
         let fm = FileManager.default
-        migrateFromParakeetIfNeeded(fm)
+        migrateLegacyDataIfNeeded(fm)
         do {
             for dir in allDirectories {
                 if !fm.fileExists(atPath: dir.path) {
@@ -58,15 +58,49 @@ enum AppPaths {
         }
     }
 
-    /// The app began life as "Parakeet" before the model lent its name back.
-    /// Carry an existing data folder (history, learned rules, recordings)
-    /// across the rename, once, before anything is created at the new path.
-    private static func migrateFromParakeetIfNeeded(_ fm: FileManager) {
+    /// Earlier names of the app, newest first: it began life as "Parakeet"
+    /// (before the model lent its name back), then shipped as "Blurt".
+    static let legacyAppNames = ["Blurt", "Parakeet"]
+
+    /// The bundle ID the app shipped under as Blurt; its settings live there.
+    static let legacyBundleID = "com.alexspitz.blurt"
+
+    private static func migrateLegacyDataIfNeeded(_ fm: FileManager) {
         guard rootOverride == nil else { return }
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let old = base.appendingPathComponent("Parakeet", isDirectory: true)
-        guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: root.path) else { return }
-        try? fm.moveItem(at: old, to: root)
+        migrateLegacyData(in: base, to: root, fm: fm)
+        if Bundle.main.bundleIdentifier == "com.alexspitz.sensen" {
+            let defaults = UserDefaults.standard
+            migrateLegacyDefaults(defaults.persistentDomain(forName: legacyBundleID), to: defaults)
+        }
+    }
+
+    /// Carries an existing data folder (history, learned rules, recordings)
+    /// across a rename, once, before anything is created at the new path.
+    /// Takes the newest legacy folder that exists; never touches an existing
+    /// destination. A move keeps the 0700/0600 permissions; `ensure()`
+    /// re-applies the backup exclusion right after. Returns the folder moved.
+    @discardableResult
+    static func migrateLegacyData(in base: URL, to destination: URL,
+                                  fm: FileManager = .default) -> URL? {
+        guard !fm.fileExists(atPath: destination.path) else { return nil }
+        for name in legacyAppNames {
+            let old = base.appendingPathComponent(name, isDirectory: true)
+            guard fm.fileExists(atPath: old.path) else { continue }
+            return (try? fm.moveItem(at: old, to: destination)) != nil ? old : nil
+        }
+        return nil
+    }
+
+    /// Copies settings saved under the old bundle ID, once. Keys already set
+    /// under the new ID win; the old domain is left in place.
+    static func migrateLegacyDefaults(_ old: [String: Any]?, to new: UserDefaults) {
+        let doneKey = "migratedLegacyDefaults"
+        guard !new.bool(forKey: doneKey) else { return }
+        for (key, value) in old ?? [:] where new.object(forKey: key) == nil {
+            new.set(value, forKey: key)
+        }
+        new.set(true, forKey: doneKey)
     }
 
     /// Marks a file or directory as excluded from Time Machine backups.

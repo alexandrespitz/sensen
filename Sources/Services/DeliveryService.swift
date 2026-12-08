@@ -49,7 +49,7 @@ enum DeliveryService {
             return .copiedOnly(reason: "auto-paste is switched off")
         }
         guard AXIsProcessTrusted() else {
-            return .copiedOnly(reason: "Blurt does not have Accessibility permission")
+            return .copiedOnly(reason: "Sensen does not have Accessibility permission")
         }
         if IsSecureEventInputEnabled() {
             return .copiedOnly(reason: "a password field is active")

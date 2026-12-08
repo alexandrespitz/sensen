@@ -84,7 +84,7 @@ struct OnboardingView: View {
         VStack(spacing: 22) {
             header(
                 "mic.circle",
-                "Welcome to Blurt",
+                "Welcome to Sensen",
                 "Hold a key, talk, let go. The text appears where your cursor is.")
 
             VStack(alignment: .leading, spacing: 12) {
@@ -94,7 +94,7 @@ struct OnboardingView: View {
                 bullet(
                     "arrow.uturn.backward", "Crash-proof",
                     "Your voice is written to disk as you speak. If anything freezes or dies, "
-                        + "Blurt transcribes the recording next time it opens.")
+                        + "Sensen transcribes the recording next time it opens.")
             }
             .frame(maxWidth: 460)
         }
@@ -118,7 +118,7 @@ struct OnboardingView: View {
 
     private var microphone: some View {
         VStack(spacing: 22) {
-            header("mic", "Let Blurt hear you", "It only listens while you hold or toggle your key.")
+            header("mic", "Let Sensen hear you", "It only listens while you hold or toggle your key.")
 
             if coordinator.permissions.microphone.isGranted {
                 granted("Microphone access granted")
@@ -166,14 +166,14 @@ struct OnboardingView: View {
                 granted("Accessibility access granted")
             } else {
                 VStack(spacing: 8) {
-                    Text("Blurt needs Accessibility access to notice that key, and to paste for you.")
+                    Text("Sensen needs Accessibility access to notice that key, and to paste for you.")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 420)
                     Button("Grant Accessibility Access") { coordinator.requestAccessibility() }
                         .controlSize(.large)
-                    Text("Turn Blurt on in the list, then come back here.")
+                    Text("Turn Sensen on in the list, then come back here.")
                         .font(.system(size: 11))
                         .foregroundStyle(.tertiary)
                 }
@@ -186,7 +186,7 @@ struct OnboardingView: View {
             header(
                 "arrow.down.circle",
                 "Getting the speech model",
-                "About 480 MB, once, from Hugging Face. After this Blurt works offline.")
+                "About 480 MB, once, from Hugging Face. After this Sensen works offline.")
             // The download starts here — when the user can see what it is —
             // never silently at first launch.
             Color.clear.frame(height: 0)
@@ -256,7 +256,7 @@ struct OnboardingView: View {
                 .frame(height: 70)
             }
 
-            Text("From now on Blurt lives in the menu bar. It works in any app.")
+            Text("From now on Sensen lives in the menu bar. It works in any app.")
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
         }

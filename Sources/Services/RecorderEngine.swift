@@ -41,7 +41,7 @@ final class RecorderEngine {
     private let maxPendingBuffers = 300
 
     private let engine = AVAudioEngine()
-    private let ioQueue = DispatchQueue(label: "com.alexspitz.blurt.recorder.io", qos: .userInitiated)
+    private let ioQueue = DispatchQueue(label: "com.alexspitz.sensen.recorder.io", qos: .userInitiated)
     private let stateLock = NSLock()
 
     private var writer: WavWriter?

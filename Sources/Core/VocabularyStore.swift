@@ -190,7 +190,7 @@ final class VocabularyStore {
         }
     }
 
-    /// Everything the store knows, gone — part of "Delete All Blurt Data".
+    /// Everything the store knows, gone — part of "Delete All Sensen Data".
     func clearAll() {
         lock.lock()
         payload = Payload()
@@ -200,7 +200,7 @@ final class VocabularyStore {
 
     /// Writes are serialized so concurrent mutations (UI adds, pipeline hit
     /// counting, history-edit learning) can never persist out of order.
-    private let persistQueue = DispatchQueue(label: "com.alexspitz.blurt.vocabulary.persist")
+    private let persistQueue = DispatchQueue(label: "com.alexspitz.sensen.vocabulary.persist")
 
     private func persistAndNotify() {
         lock.lock()

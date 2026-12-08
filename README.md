@@ -1,4 +1,4 @@
-# Blurt 🦜
+# Sensen 🦜
 
 **Blurt it out. Your Mac types it. Nothing leaves the machine.**
 

@@ -7,12 +7,12 @@ import Foundation
 /// exercised here — including crashing on purpose — so the crash-safety claims
 /// are tested rather than asserted.
 ///
-///   blurt-cli selftest              transcribe the generated fixtures
-///   blurt-cli transcribe <file>     one file, prints the transcript
-///   blurt-cli models                where the model lives, whether it is cached
-///   blurt-cli simulate-crash <wav>  write audio, then die before finalizing
-///   blurt-cli recover [dir]         repair + transcribe abandoned recordings
-///   blurt-cli tap-probe             can we create a keyboard tap right now?
+///   sensen-cli selftest              transcribe the generated fixtures
+///   sensen-cli transcribe <file>     one file, prints the transcript
+///   sensen-cli models                where the model lives, whether it is cached
+///   sensen-cli simulate-crash <wav>  write audio, then die before finalizing
+///   sensen-cli recover [dir]         repair + transcribe abandoned recordings
+///   sensen-cli tap-probe             can we create a keyboard tap right now?
 
 Log.echoToStdout = true
 
@@ -113,7 +113,7 @@ case "tap-probe":
     exit(tap != nil ? 0 : 1)
 
 case "transcribe":
-    guard args.count > 1 else { fail("usage: blurt-cli transcribe <file.wav>") }
+    guard args.count > 1 else { fail("usage: sensen-cli transcribe <file.wav>") }
     let url = URL(fileURLWithPath: args[1])
     let worker = await makeWorker()
     guard let output = await transcribe(worker, url) else { fail("no transcript") }
@@ -134,7 +134,7 @@ case "selftest":
         Case(file: "silence.wav", mustContain: [], label: "Silence"),
     ]
 
-    print("Blurt selftest")
+    print("Sensen selftest")
     print("Fixtures: \(dir.path)")
     let worker = await makeWorker()
 
@@ -180,7 +180,7 @@ case "selftest":
 case "simulate-crash":
     // Streams a fixture through the real WavWriter and dies before finalizing,
     // exactly like a force-quit mid-sentence.
-    guard args.count > 1 else { fail("usage: blurt-cli simulate-crash <source.wav> [dir]") }
+    guard args.count > 1 else { fail("usage: sensen-cli simulate-crash <source.wav> [dir]") }
     let source = URL(fileURLWithPath: args[1])
     let dir = args.count > 2
         ? URL(fileURLWithPath: args[2])
@@ -264,7 +264,7 @@ case "record":
 case "preview":
     // Headless check of the live-preview loop: streams a fixture into the
     // PreviewEngine at real-time pace and prints each partial as it lands.
-    guard args.count > 1 else { fail("usage: blurt-cli preview <file.wav>") }
+    guard args.count > 1 else { fail("usage: sensen-cli preview <file.wav>") }
     let url = URL(fileURLWithPath: args[1])
 
     let worker = await makeWorker()
@@ -312,7 +312,7 @@ case "tidy":
     }
     let sample = args.count > 1
         ? args[1]
-        : "um so basically the thing is uh we should we should ship the blurt app tomorrow I think"
+        : "um so basically the thing is uh we should we should ship the sensen app tomorrow I think"
     print("Input:  \(sample)")
     let started = Date()
     if let cleaned = await TidyService.tidy(sample) {
@@ -401,7 +401,7 @@ case "recover":
 
 default:
     print("""
-        blurt-cli — headless side of Blurt
+        sensen-cli — headless side of Sensen
 
           selftest                 transcribe the fixtures and check the text
           transcribe <file.wav>    transcribe one file

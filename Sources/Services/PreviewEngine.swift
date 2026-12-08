@@ -20,7 +20,7 @@ final class PreviewEngine {
     private let interval = 0.55
     private let sampleRate = 16000
 
-    private let queue = DispatchQueue(label: "com.alexspitz.blurt.preview", qos: .utility)
+    private let queue = DispatchQueue(label: "com.alexspitz.sensen.preview", qos: .utility)
     private var buffer: [Float] = []
     private var timer: DispatchSourceTimer?
     private var busy = false

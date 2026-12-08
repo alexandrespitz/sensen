@@ -18,8 +18,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test \
-            -project Blurt.xcodeproj \
-            -scheme Blurt \
+            -project Sensen.xcodeproj \
+            -scheme Sensen \
             -configuration Debug \
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath build \
@@ -27,8 +27,8 @@ jobs:
       - name: Release build compiles
         run: |
           xcodebuild build \
-            -project Blurt.xcodeproj \
-            -scheme Blurt \
+            -project Sensen.xcodeproj \
+            -scheme Sensen \
             -configuration Release \
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath build \

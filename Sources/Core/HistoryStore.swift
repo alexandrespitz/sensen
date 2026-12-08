@@ -144,7 +144,7 @@ final class HistoryStore {
     /// Writes go through one serial queue, so concurrent mutations from the
     /// UI and the transcription pipeline can never land on disk out of order —
     /// the last write is always the newest snapshot.
-    private let persistQueue = DispatchQueue(label: "com.alexspitz.blurt.history.persist")
+    private let persistQueue = DispatchQueue(label: "com.alexspitz.sensen.history.persist")
 
     private func persistOrdered(_ snapshot: [HistoryEntry]) throws {
         var failure: Error?

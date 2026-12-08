@@ -117,7 +117,7 @@ final class TranscriptionWorker {
                 } else {
                     setState(.failed(
                         verdict.explanation
-                            + " Update Blurt, or delete "
+                            + " Update Sensen, or delete "
                             + "~/Library/Application Support/FluidAudio to download it again."))
                     return
                 }

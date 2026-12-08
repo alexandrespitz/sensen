@@ -7,7 +7,7 @@ import Foundation
 /// Optional cleanup of dictated text — remove the "um"s and false starts, fix
 /// punctuation — using Apple's on-device language model.
 ///
-/// This is the only "AI polish" Blurt will ever have, precisely because it
+/// This is the only "AI polish" Sensen will ever have, precisely because it
 /// runs on the Neural Engine like everything else: no account, no API key, no
 /// network. On Macs without Apple Intelligence the feature simply is not shown.
 enum TidyService {

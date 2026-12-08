@@ -1,6 +1,6 @@
 import Foundation
 
-/// A correction Blurt has learned or been given.
+/// A correction Sensen has learned or been given.
 struct CorrectionRule: Codable, Equatable, Identifiable {
     enum Source: String, Codable {
         case manual      // typed into the dashboard

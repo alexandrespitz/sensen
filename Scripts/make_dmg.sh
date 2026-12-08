@@ -1,12 +1,12 @@
 #!/bin/bash
-# Packs dist/Blurt.app into a DMG. Produces two identical files:
-#   dist/Blurt.dmg          — stable name; the website's download button points
-#                             at releases/latest/download/Blurt.dmg
-#   dist/Blurt-<version>.dmg — versioned copy for the release archive
+# Packs dist/Sensen.app into a DMG. Produces two identical files:
+#   dist/Sensen.dmg          — stable name; the website's download button points
+#                             at releases/latest/download/Sensen.dmg
+#   dist/Sensen-<version>.dmg — versioned copy for the release archive
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-APP="dist/Blurt.app"
+APP="dist/Sensen.app"
 [[ -d "$APP" ]] || { echo "Run Scripts/build.sh first — no $APP"; exit 1; }
 
 # Release integrity gate: a DMG must carry a certificate-pinned designated
@@ -35,23 +35,23 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 
 cat > "$STAGE/Read Me First.txt" <<'TXT'
-Blurt — free, local dictation for macOS
+Sensen — free, local dictation for macOS
 =======================================
 
 Installing
 ----------
-1. Drag Blurt onto the Applications folder shown here.
-2. Open Applications and double-click Blurt.
+1. Drag Sensen onto the Applications folder shown here.
+2. Open Applications and double-click Sensen.
 
 macOS will refuse the first launch, because this is a community build rather
 than an Apple-notarized one:
 
    Open System Settings → Privacy & Security, scroll down, and click
-   "Open Anyway" next to the message about Blurt. Then open it again.
+   "Open Anyway" next to the message about Sensen. Then open it again.
 
 First run
 ---------
-Blurt asks for two permissions and downloads its speech model (about a
+Sensen asks for two permissions and downloads its speech model (about a
 about 480 MB, once). After that it works with no network at all.
 
   • Microphone    — to hear you.
@@ -73,16 +73,16 @@ speak so a crash cannot lose what you said, and are deleted once transcribed
 Source, issues, forks: https://github.com/alexandrespitz/blurt
 TXT
 
-echo "==> Building dist/Blurt.dmg"
-rm -f "dist/Blurt.dmg" "dist/Blurt-$VERSION.dmg"
+echo "==> Building dist/Sensen.dmg"
+rm -f "dist/Sensen.dmg" "dist/Sensen-$VERSION.dmg"
 hdiutil create \
-  -volname "Blurt" \
+  -volname "Sensen" \
   -srcfolder "$STAGE" \
   -ov -format UDZO \
-  "dist/Blurt.dmg" >/dev/null
-cp "dist/Blurt.dmg" "dist/Blurt-$VERSION.dmg"
+  "dist/Sensen.dmg" >/dev/null
+cp "dist/Sensen.dmg" "dist/Sensen-$VERSION.dmg"
 
-SIZE=$(du -h "dist/Blurt.dmg" | cut -f1)
-SHA=$(shasum -a 256 "dist/Blurt.dmg" | awk '{print $1}')
-echo "==> dist/Blurt.dmg ($SIZE)  +  dist/Blurt-$VERSION.dmg"
+SIZE=$(du -h "dist/Sensen.dmg" | cut -f1)
+SHA=$(shasum -a 256 "dist/Sensen.dmg" | awk '{print $1}')
+echo "==> dist/Sensen.dmg ($SIZE)  +  dist/Sensen-$VERSION.dmg"
 echo "    SHA-256: $SHA"

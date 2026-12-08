@@ -11,7 +11,7 @@ echo "==> Rendering the master image"
 swift Scripts/render_icon.swift "$TMP/icon_1024.png"
 
 echo "==> Building the iconset"
-SET="$TMP/Blurt.iconset"
+SET="$TMP/Sensen.iconset"
 mkdir -p "$SET"
 for size in 16 32 128 256 512; do
   sips -z $size $size "$TMP/icon_1024.png" --out "$SET/icon_${size}x${size}.png" >/dev/null

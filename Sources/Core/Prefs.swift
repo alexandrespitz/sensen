@@ -124,7 +124,7 @@ enum Prefs {
     /// where you aimed them.
     /// Escape hatch for people who deliberately want to run a newer upstream
     /// model than this build pins. Off by default, and there is no UI for it:
-    /// `defaults write com.alexspitz.blurt allowUnverifiedModel -bool true`.
+    /// `defaults write com.alexspitz.sensen allowUnverifiedModel -bool true`.
     static var allowUnverifiedModel: Bool {
         defaults.bool(forKey: Key.allowUnverifiedModel)
     }

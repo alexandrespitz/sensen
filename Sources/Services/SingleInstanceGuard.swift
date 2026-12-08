@@ -1,6 +1,6 @@
 import Foundation
 
-/// Exactly one Blurt may run at a time.
+/// Exactly one Sensen may run at a time.
 ///
 /// This is load-bearing for recovery, not just tidiness: because a live
 /// instance holds this lock for its whole life, any recording still sitting in

@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .PHONY: gen build run test cli fixtures selftest dmg icon clean cert install
 
-APP := dist/Blurt.app
+APP := dist/Sensen.app
 
 gen:
 	xcodegen generate
@@ -20,7 +20,7 @@ cli: gen
 	@Scripts/build.sh --cli-only
 
 test: gen
-	xcodebuild test -project Blurt.xcodeproj -scheme Blurt \
+	xcodebuild test -project Sensen.xcodeproj -scheme Sensen \
 		-destination 'platform=macOS,arch=arm64' -derivedDataPath build \
 		2>&1 | grep -Ev '^\s*$$' | tail -40
 
@@ -28,7 +28,7 @@ fixtures:
 	@Scripts/make_fixtures.sh
 
 selftest: cli fixtures
-	@build/Build/Products/Debug/blurt-cli selftest
+	@build/Build/Products/Debug/sensen-cli selftest
 
 icon:
 	@Scripts/make_icon.sh
@@ -40,9 +40,9 @@ dmg: build
 	@Scripts/make_dmg.sh
 
 install: build
-	@rm -rf /Applications/Blurt.app
+	@rm -rf /Applications/Sensen.app
 	@cp -R $(APP) /Applications/
-	@echo "Installed to /Applications/Blurt.app"
+	@echo "Installed to /Applications/Sensen.app"
 
 clean:
-	rm -rf build dist Blurt.xcodeproj Generated
+	rm -rf build dist Sensen.xcodeproj Generated
