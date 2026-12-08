@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blurt — free, local dictation for your Mac</title>
-<meta name="description" content="Blurt it out. Your Mac types it. Free, open-source, local-only dictation for macOS — 25 languages, crash-safe recording, no cloud, no subscription.">
+<title>Sensen — free, local dictation and meeting transcripts for your Mac</title>
+<meta name="description" content="Talk to your Mac. It writes it down. Free, open-source, local-only dictation and meeting transcripts for macOS — 25 languages, crash-safe recording, plain files your own AI tools can read, no cloud.">
 <style>
   :root{
     --bg:#0d1117; --bg2:#12171f; --card:#161d27; --line:#242d3a;
@@ -66,25 +66,26 @@
 <div class="wrap">
 
 <nav>
-  <div class="brand">Blurt<span>.</span></div>
+  <div class="brand">Sensen<span>.</span></div>
   <div class="links">
-    <a href="https://github.com/alexandrespitz/blurt">GitHub</a>
-    <a href="https://github.com/alexandrespitz/blurt/releases">Releases</a>
-    <a href="https://github.com/alexandrespitz/blurt#trust-honestly-stated">Privacy</a>
+    <a href="https://github.com/alexandrespitz/sensen">GitHub</a>
+    <a href="https://github.com/alexandrespitz/sensen/releases">Releases</a>
+    <a href="https://github.com/alexandrespitz/sensen#trust-honestly-stated">Privacy</a>
   </div>
 </nav>
 
 <header>
-  <div class="bird">🦜</div>
-  <h1>Blurt it out.<br>Your Mac <em>types it</em>.</h1>
-  <p class="tag">Free, open-source dictation for macOS. Hold a key, talk, let go —
-  the text appears where your cursor is. 25 languages, detected automatically.
-  Your audio and your words are never uploaded.</p>
+  <h1>Talk to your Mac.<br>It <em>writes it down</em>.</h1>
+  <p class="tag">Free, open-source dictation and meeting transcripts for macOS.
+  Hold a key, talk, let go — the text appears where your cursor is. Record a
+  call and get plain transcript files your own AI tools can read. 25
+  languages, detected automatically. Your audio and your words are never
+  uploaded.</p>
   <div class="cta">
-    <a class="btn" href="https://github.com/alexandrespitz/blurt/releases/latest/download/Blurt.dmg">⇩&nbsp;&nbsp;Download for macOS</a>
+    <a class="btn" href="https://github.com/alexandrespitz/sensen/releases">⇩&nbsp;&nbsp;Download for macOS</a>
   </div>
-  <p class="sub">Apple Silicon · macOS 14+ · no account, no subscription, no cloud ·
-  or <code>git clone</code> and <a href="https://github.com/alexandrespitz/blurt#install">build it yourself</a></p>
+  <p class="sub">Apple Silicon · macOS 14+ (meetings 14.2+) · no account, no subscription, no cloud ·
+  or <code>git clone</code> and <a href="https://github.com/alexandrespitz/sensen#install">build it yourself</a></p>
 </header>
 
 <section>
@@ -92,11 +93,11 @@
   <div class="story">
     <p>A commercial dictation app froze mid-thought one evening and took a long,
     careful dictation with it — the audio had only ever lived in that app's
-    memory. Blurt was built the same night around one rule:</p>
+    memory. This app was built the same night around one rule:</p>
     <p class="rule">Your voice hits the disk while you speak. A crash, a
     force-quit, a frozen app — the recording survives, and the next launch
     recovers it. The most a crash can cost is the last fraction of a second.</p>
-    <p>Kill Blurt mid-sentence, relaunch it, and the recording is found,
+    <p>Kill Sensen mid-sentence, relaunch it, and the recording is found,
     transcribed, and waiting in your history. There is a test in the repo that
     murders the process mid-write and proves the words come back.</p>
   </div>
@@ -107,9 +108,9 @@
   <div class="grid">
     <div class="card"><h3>🔒 Local, verifiably</h3><p>Speech recognition runs on
       your Neural Engine (NVIDIA Parakeet v3 via CoreML). No telemetry, no
-      accounts. Its only network use is the one-time model download (about
-      480&nbsp;MB, checked against hashes pinned in the repo); after that it
-      runs fully offline.</p></div>
+      accounts. It connects only for the one-time model download (about
+      480&nbsp;MB, checked against hashes pinned in the repo) and when you
+      pick “Check for Updates…” yourself.</p></div>
     <div class="card"><h3>💥 Crash-proof</h3><p>Audio streams to disk as you
       speak. Kill the app at any point and relaunch: you get your transcript, or
       a visible recoverable recording — designed so nothing disappears
@@ -118,7 +119,7 @@
       mid-conversation; it just follows. English, French, German, Spanish,
       Italian, Portuguese, Polish, Ukrainian and more.</p></div>
     <div class="card"><h3>🧠 Learns your words — locally</h3><p>Fix the same
-      mishearing twice in your history and Blurt learns the rule, on your disk.
+      mishearing twice in your history and Sensen learns the rule, on your disk.
       Add names and jargon it should know.</p></div>
     <div class="card"><h3>⚡ Live preview</h3><p>Words trail your voice by under
       a second while you talk; the final text comes from a clean full pass at
@@ -127,50 +128,47 @@
       pauses cut the sentences, and each one lands in the text box you were
       looking at. Pairs with any eye tracker that steers the pointer.</p></div>
   </div>
-  <div class="check">$ lsof -i -p $(pgrep -x Blurt)&nbsp;&nbsp;&nbsp;# while dictating — no sockets. Ever.</div>
+  <div class="check">$ lsof -i -p $(pgrep -x Sensen)&nbsp;&nbsp;&nbsp;# while dictating — no sockets. Ever.</div>
 </section>
 
 <section>
-  <h2>Against the apps you'd otherwise pay for</h2>
-  <div class="tablewrap">
-  <table>
-    <tr><th></th><th>Blurt</th><th>SuperWhisper</th><th>Wispr Flow</th><th>Willow</th></tr>
-    <tr><td>Price</td><td class="yes">Free (MIT)</td><td>Freemium</td><td>Free tier + paid</td><td>Free tier + paid</td></tr>
-    <tr><td>Source code</td><td class="yes">Open (MIT)</td><td>Closed</td><td>Closed</td><td>Closed</td></tr>
-    <tr><td>Audio leaves your Mac</td><td class="yes">Never</td><td>No (local models)</td><td>Yes (cloud)</td><td>Yes (cloud)</td></tr>
-    <tr><td>Survives a crash mid-dictation</td><td class="yes">By design</td><td>No</td><td>No</td><td>No</td></tr>
-    <tr><td>Fork it and make it yours</td><td class="yes">Please do</td><td>—</td><td>—</td><td>—</td></tr>
-  </table>
+  <h2>Meetings, as plain files</h2>
+  <div class="story">
+    <p>Pick Start Meeting and Sensen records your mic and the other side of the
+    call into one file, then transcribes both on your Mac. Each meeting is a
+    folder with <code>transcript.md</code> and <code>transcript.json</code> —
+    no app to open, no export button.</p>
+    <p>A read-only reader ships inside the app, so Claude Code or any MCP
+    client can list, read and search your meetings:</p>
   </div>
-  <p class="note">Snapshot last verified 26&nbsp;August&nbsp;2026 — these
-  products change; check their sites. Where the closed apps
-  are genuinely ahead — cloud AI formatting, more languages, notarized
-  installers — the <a href="https://github.com/alexandrespitz/blurt#compared-to-the-apps-you-would-otherwise-use">README says so honestly</a>.</p>
+  <div class="check">$ claude mcp add sensen -- /Applications/Sensen.app/Contents/Helpers/sensen mcp</div>
+  <p class="note">Recording calls may require everyone's consent where you
+  live; California and several other US states require it. Tell people.</p>
 </section>
 
 <section>
   <h2>Install in 60 seconds</h2>
   <ol class="install">
-    <li><a href="https://github.com/alexandrespitz/blurt/releases/latest/download/Blurt.dmg">Download Blurt.dmg</a>, drag it to Applications, open it.</li>
+    <li><a href="https://github.com/alexandrespitz/sensen/releases">Download Sensen.dmg</a>, drag it to Applications, open it.</li>
     <li>macOS will balk once — this is a community build, not an Apple-notarized
       one. <b>System Settings → Privacy &amp; Security → Open Anyway.</b></li>
     <li>Grant the microphone and Accessibility when asked, let the model
-      download once (~1&nbsp;GB) — then it's fully offline. Tap
+      download once (~480&nbsp;MB) — then it's fully offline. Tap
       <b>Right&nbsp;Option</b> and start talking.</li>
   </ol>
   <p class="note">Suspicious of unsigned downloads? Good instinct — that's why
-  the <a href="https://github.com/alexandrespitz/blurt">whole thing is source
+  the <a href="https://github.com/alexandrespitz/sensen">whole thing is source
   you can read</a>, each release publishes its SHA-256, and
   <code style="font-family:var(--mono)">make install</code> builds it from
   scratch in five minutes.</p>
 </section>
 
 <footer>
-  <p><b>Blurt</b> · MIT licensed · built by
+  <p><b>Sensen</b> (formerly Blurt) · MIT licensed · built by
     <a href="https://github.com/alexandrespitz">Alexandre Spitz</a> with Claude</p>
   <p>Speech model: NVIDIA <a href="https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3">Parakeet&nbsp;v3</a>
     · CoreML runtime: <a href="https://github.com/FluidInference/FluidAudio">FluidAudio</a>
-    · The app was named Parakeet until the model asked for its name back.</p>
+    </p>
 </footer>
 
 </div>

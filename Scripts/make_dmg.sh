@@ -35,8 +35,8 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 
 cat > "$STAGE/Read Me First.txt" <<'TXT'
-Sensen — free, local dictation for macOS
-=======================================
+Sensen — free, local dictation and meeting transcripts for macOS
+=================================================================
 
 Installing
 ----------
@@ -51,11 +51,14 @@ than an Apple-notarized one:
 
 First run
 ---------
-Sensen asks for two permissions and downloads its speech model (about a
-about 480 MB, once). After that it works with no network at all.
+Sensen asks for two permissions and downloads its speech model (about
+480 MB, once).
 
   • Microphone    — to hear you.
   • Accessibility — to notice your dictation key and to paste for you.
+
+The first time you record a meeting, macOS also asks to let Sensen record
+system audio (the other side of the call).
 
 Using it
 --------
@@ -63,14 +66,18 @@ Using it
     Tap again: stops, transcribes, pastes.
   • Hold the key: records while you hold, stops when you let go.
   • Double-tap: toggles Gaze Mode (hands-free — look, talk, done).
+  • Menu bar → Start Meeting: records your mic and the call, then writes
+    transcript.md and transcript.json to
+    ~/Library/Application Support/Sensen/meetings/.
+    Recording calls may require everyone's consent where you live. Tell people.
 
 Everything else lives in the menu bar icon → Open Dashboard.
 
-Your audio never leaves this Mac. Recordings are written to disk while you
-speak so a crash cannot lose what you said, and are deleted once transcribed
-(you choose how long to keep them in the dashboard).
+Your audio never leaves this Mac. Sensen connects to the internet only for the
+one-time model download and when you pick "Check for Updates…" (which only
+looks at GitHub and never downloads or installs anything).
 
-Source, issues, forks: https://github.com/alexandrespitz/blurt
+Source, issues, forks: https://github.com/alexandrespitz/sensen
 TXT
 
 echo "==> Building dist/Sensen.dmg"

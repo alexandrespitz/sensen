@@ -47,6 +47,11 @@ struct MenuBarView: View {
             DashboardWindowController.shared.show()
         }
 
+        Button(coordinator.checkingForUpdates ? "Checking for Updates…" : "Check for Updates…") {
+            coordinator.checkForUpdates()
+        }
+        .disabled(coordinator.checkingForUpdates)
+
         Divider()
 
         Button("Quit Sensen") {

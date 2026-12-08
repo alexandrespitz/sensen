@@ -725,6 +725,46 @@ final class AppCoordinator: ObservableObject {
 
     func dismissRecoveryNote() { lastRecoveryNote = nil }
 
+    // MARK: - Updates
+
+    @Published private(set) var checkingForUpdates = false
+
+    /// Manual only: runs when the user picks "Check for Updates…". One GET to
+    /// GitHub, then an alert. Never downloads or installs anything.
+    func checkForUpdates() {
+        guard !checkingForUpdates else { return }
+        checkingForUpdates = true
+        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        Task { @MainActor in
+            let outcome = await UpdateChecker.check(currentVersion: current)
+            checkingForUpdates = false
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            switch outcome {
+            case .upToDate(let version):
+                alert.messageText = "Sensen is up to date"
+                alert.informativeText = "You have version \(version), the newest release."
+            case .available(let version, let page):
+                alert.messageText = "Sensen \(version) is available"
+                alert.informativeText = "You have version \(current). Sensen doesn't download updates itself: "
+                    + "the release page has the new DMG and its SHA-256."
+                alert.addButton(withTitle: "Open Release Page")
+                alert.addButton(withTitle: "Later")
+                if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(page) }
+                return
+            case .noReleases:
+                alert.messageText = "No releases found"
+                alert.informativeText = "There are no published Sensen releases on GitHub yet. "
+                    + "You have version \(current)."
+            case .failed(let why):
+                alert.alertStyle = .warning
+                alert.messageText = "Couldn't check for updates"
+                alert.informativeText = why
+            }
+            alert.runModal()
+        }
+    }
+
     // MARK: - Meetings
 
     var isInMeeting: Bool { meetingStartedAt != nil }
