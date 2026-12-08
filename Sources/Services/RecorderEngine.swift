@@ -61,6 +61,9 @@ final class RecorderEngine {
     var onFailure: (@Sendable (String) -> Void)?
     /// Each converted 16 kHz chunk, for the live preview. Called on the io queue.
     var onSamples: (@Sendable ([Float]) -> Void)?
+    /// The same chunks with the host time of their first captured sample, for
+    /// meetings, which line the mic up against system audio. Io queue.
+    var onTimedSamples: (@Sendable ([Float], UInt64) -> Void)?
 
     var isRecording: Bool {
         stateLock.lock(); defer { stateLock.unlock() }
@@ -156,8 +159,8 @@ final class RecorderEngine {
         pendingBuffers = 0
         lastSyncAt = CFAbsoluteTimeGetCurrent()
 
-        input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
-            self?.receive(buffer)
+        input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, when in
+            self?.receive(buffer, hostTime: when.isHostTimeValid ? when.hostTime : mach_absolute_time())
         }
         tapInstalled = true
 
@@ -194,7 +197,7 @@ final class RecorderEngine {
     }
 
     /// Called on CoreAudio's thread. Keep it short.
-    private func receive(_ buffer: AVAudioPCMBuffer) {
+    private func receive(_ buffer: AVAudioPCMBuffer, hostTime: UInt64) {
         guard buffer.frameLength > 0 else { return }
 
         stateLock.lock()
@@ -215,14 +218,14 @@ final class RecorderEngine {
         }
 
         ioQueue.async { [weak self] in
-            self?.consume(copy)
+            self?.consume(copy, hostTime: hostTime)
             self?.stateLock.lock()
             self?.pendingBuffers -= 1
             self?.stateLock.unlock()
         }
     }
 
-    private func consume(_ input: AVAudioPCMBuffer) {
+    private func consume(_ input: AVAudioPCMBuffer, hostTime: UInt64) {
         guard let converter, let outputFormat else { return }
 
         let ratio = outputFormat.sampleRate / input.format.sampleRate
@@ -256,8 +259,10 @@ final class RecorderEngine {
             samples[i] = Int16(f * 32767.0)
         }
 
-        if let onSamples {
-            onSamples(Array(UnsafeBufferPointer(start: channel, count: count)))
+        if onSamples != nil || onTimedSamples != nil {
+            let chunk = Array(UnsafeBufferPointer(start: channel, count: count))
+            onSamples?(chunk)
+            onTimedSamples?(chunk, hostTime)
         }
 
         guard let writer else {
@@ -351,8 +356,8 @@ final class RecorderEngine {
         }
         converter = conv
 
-        input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
-            self?.receive(buffer)
+        input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, when in
+            self?.receive(buffer, hostTime: when.isHostTimeValid ? when.hostTime : mach_absolute_time())
         }
         tapInstalled = true
 

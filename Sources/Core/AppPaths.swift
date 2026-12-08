@@ -23,12 +23,18 @@ enum AppPaths {
     static var inflight: URL { recordings.appendingPathComponent("inflight", isDirectory: true) }
     static var done: URL { recordings.appendingPathComponent("done", isDirectory: true) }
     static var quarantine: URL { recordings.appendingPathComponent("quarantine", isDirectory: true) }
+    /// Meetings: one folder each (stereo audio.wav + meta.json). A meeting
+    /// is written under `inflight/` and moved up a level when it stops.
+    static var meetings: URL { root.appendingPathComponent("meetings", isDirectory: true) }
+    static var meetingsInflight: URL { meetings.appendingPathComponent("inflight", isDirectory: true) }
     static var historyFile: URL { root.appendingPathComponent("history.json") }
     static var vocabularyFile: URL { root.appendingPathComponent("vocabulary.json") }
     static var lockFile: URL { root.appendingPathComponent("sensen.lock") }
     static var logFile: URL { root.appendingPathComponent("sensen.log") }
 
-    static var allDirectories: [URL] { [root, recordings, inflight, done, quarantine] }
+    static var allDirectories: [URL] {
+        [root, recordings, inflight, done, quarantine, meetings, meetingsInflight]
+    }
 
     /// Creates the directory tree if needed. Safe to call repeatedly.
     @discardableResult
@@ -46,6 +52,7 @@ enum AppPaths {
                 }
             }
             excludeFromBackup(recordings)
+            excludeFromBackup(meetings)
             // Best effort; modern Spotlight largely ignores this, but it costs nothing.
             let marker = recordings.appendingPathComponent(".metadata_never_index")
             if !fm.fileExists(atPath: marker.path) {

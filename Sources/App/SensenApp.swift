@@ -11,7 +11,11 @@ struct SensenApp: App {
         MenuBarExtra {
             MenuBarView(coordinator: coordinator)
         } label: {
-            Image(systemName: coordinator.menuBarSymbol)
+            if coordinator.isInMeeting {
+                Image(nsImage: MeetingIndicator.image(elapsed: coordinator.meetingElapsed))
+            } else {
+                Image(systemName: coordinator.menuBarSymbol)
+            }
         }
         .menuBarExtraStyle(.menu)
     }

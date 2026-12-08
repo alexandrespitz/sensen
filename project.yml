@@ -64,6 +64,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: "MIT licensed. Local-only dictation — no audio or text leaves this Mac."
         NSMicrophoneUsageDescription: "Sensen records audio only while you dictate, and transcribes it entirely on this Mac."
+        NSAudioCaptureUsageDescription: "Sensen records the other side of a meeting only while you record one. The audio stays on this Mac."
         NSSupportsAutomaticTermination: false
         NSSupportsSuddenTermination: false
 

@@ -13,6 +13,7 @@ import Foundation
 ///   sensen-cli simulate-crash <wav>  write audio, then die before finalizing
 ///   sensen-cli recover [dir]         repair + transcribe abandoned recordings
 ///   sensen-cli tap-probe             can we create a keyboard tap right now?
+///   sensen-cli meeting-record <s>    record a meeting (mic + system audio) headless
 
 Log.echoToStdout = true
 
@@ -399,6 +400,51 @@ case "recover":
         }
     }
 
+case "meeting-record":
+    // Headless smoke test of meeting capture: mic + system audio into a
+    // scratch data folder, then per-channel levels from the file on disk.
+    guard args.count > 1, let seconds = Double(args[1]), seconds > 0 else {
+        fail("usage: sensen-cli meeting-record <seconds>")
+    }
+    guard MeetingRecorder.isSupported else { fail("meeting capture needs macOS 14.2 or later") }
+    let scratch = FileManager.default.temporaryDirectory
+        .appendingPathComponent("sensen-meeting-\(Int(Date().timeIntervalSince1970))")
+    AppPaths.rootOverride = scratch
+    AppPaths.ensure()
+
+    let recorder = MeetingRecorder()
+    recorder.onFailure = { message in print("  failure: \(message)") }
+    do {
+        let session = try recorder.start()
+        print("Recording meeting \(session.id) for \(seconds)s…")
+    } catch {
+        fail(error.localizedDescription)
+    }
+    try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    guard let finished = recorder.stop() else { fail("nothing was recorded") }
+
+    let audio = finished.folder.appendingPathComponent(MeetingStore.audioFileName)
+    print(String(format: "  duration   %.2fs", finished.durationSeconds))
+    print("  folder     \(finished.folder.path)")
+    print("  alignment  padded me \(finished.paddedMe) / them \(finished.paddedThem) frames, "
+        + "dropped me \(finished.droppedMe) / them \(finished.droppedThem) frames")
+    if let error = finished.error { print("  error      \(error)") }
+
+    guard let data = try? Data(contentsOf: audio), data.count > WavWriter.headerBytes else {
+        fail("could not read \(audio.path)")
+    }
+    let pcm: [Int16] = data.dropFirst(WavWriter.headerBytes).withUnsafeBytes {
+        Array($0.bindMemory(to: Int16.self))
+    }
+    let (me, them) = MeetingMixer.deinterleave(pcm)
+    func dbfs(_ rms: Double) -> String { rms > 0 ? String(format: "%.1f dBFS", 20 * log10(rms)) : "silent" }
+    let meRMS = MeetingMixer.rms(me), themRMS = MeetingMixer.rms(them)
+    print(String(format: "  me   (L)   RMS %.5f  %@", meRMS, dbfs(meRMS)))
+    print(String(format: "  them (R)   RMS %.5f  %@", themRMS, dbfs(themRMS)))
+    if let meta = try? String(contentsOf: finished.folder.appendingPathComponent(MeetingStore.metaFileName), encoding: .utf8) {
+        print("  meta.json\n" + meta)
+    }
+
 default:
     print("""
         sensen-cli — headless side of Sensen
@@ -409,5 +455,6 @@ default:
           simulate-crash <wav>     write a recording, then die before finalizing
           recover [dir]            repair and transcribe abandoned recordings
           tap-probe                report permissions and whether a tap can be made
+          meeting-record <seconds> record mic + system audio, report levels per channel
         """)
 }

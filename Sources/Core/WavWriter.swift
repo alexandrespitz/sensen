@@ -1,6 +1,6 @@
 import Foundation
 
-/// Streams 16-bit mono PCM to disk while recording, so a crash, force-quit or
+/// Streams 16-bit PCM (mono, or interleaved stereo for meetings) to disk while recording, so a crash, force-quit or
 /// freeze can never cost more than the samples that have not been handed to the
 /// kernel yet.
 ///
@@ -57,6 +57,8 @@ final class WavWriter {
     /// which is what survives a process crash.
     func append(_ samples: [Int16]) throws {
         guard isOpen, !samples.isEmpty else { return }
+        // Interleaved frames only: a partial frame would shift every channel after it.
+        precondition(samples.count % channels == 0, "append whole frames")
         try samples.withUnsafeBufferPointer { buf in
             let data = Data(buffer: buf)
             try writeAll(data)

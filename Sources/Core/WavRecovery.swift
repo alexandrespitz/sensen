@@ -28,7 +28,9 @@ enum WavRecovery {
     /// Anything shorter than this is an accidental key tap, not a dictation.
     static let minimumUsableSeconds = 0.4
 
-    static func probe(_ url: URL) -> Verdict {
+    /// `channels`: the layouts the caller can use. Dictations are mono;
+    /// meetings are stereo (left = me, right = them).
+    static func probe(_ url: URL, channels allowedChannels: Set<Int> = [1]) -> Verdict {
         guard let handle = try? FileHandle(forReadingFrom: url) else {
             return .invalid("cannot open file")
         }
@@ -63,7 +65,7 @@ enum WavRecovery {
         let channels = u16(22)
         let sampleRate = u32(24)
         let bitsPerSample = u16(34)
-        guard channels == 1, bitsPerSample == 16, sampleRate > 0 else {
+        guard allowedChannels.contains(channels), bitsPerSample == 16, sampleRate > 0 else {
             return .invalid("unexpected format (\(channels)ch \(bitsPerSample)bit \(sampleRate)Hz)")
         }
 
@@ -73,10 +75,11 @@ enum WavRecovery {
             return .invalid("cannot size file")
         }
 
-        // Round down to a whole sample: a torn write can leave a stray byte.
-        let actualDataBytes = (total - WavWriter.headerBytes) & ~1
+        // Round down to a whole frame: a torn write can leave a stray byte,
+        // or (in stereo) a left sample without its right.
+        let frames = (total - WavWriter.headerBytes) / (channels * 2)
+        let actualDataBytes = frames * channels * 2
         let declared = u32(40)
-        let frames = actualDataBytes / (channels * 2)
 
         let probe = Probe(
             frames: frames,
@@ -91,8 +94,8 @@ enum WavRecovery {
 
     /// Rewrites the size fields from the real file size. Idempotent.
     @discardableResult
-    static func repair(_ url: URL) -> Bool {
-        guard case .usable(let probe) = probe(url) else { return false }
+    static func repair(_ url: URL, channels allowedChannels: Set<Int> = [1]) -> Bool {
+        guard case .usable(let probe) = probe(url, channels: allowedChannels) else { return false }
         guard probe.needsRepair else { return true }
 
         let fd = open(url.path, O_WRONLY)

@@ -16,6 +16,19 @@ struct MenuBarView: View {
 
         Toggle("Gaze Mode — look, talk, done", isOn: $coordinator.gazeMode)
 
+        if coordinator.meetingsSupported {
+            Button(coordinator.isInMeeting
+                   ? "Stop Meeting (\(AppCoordinator.clock(coordinator.meetingElapsed)))"
+                   : "Start Meeting") {
+                coordinator.toggleMeeting()
+            }
+            .disabled(coordinator.meetingBusy || !coordinator.permissions.microphone.isGranted)
+
+            Button("Show Meetings in Finder") {
+                coordinator.revealMeetings()
+            }
+        }
+
         if !coordinator.pending.isEmpty || !coordinator.quarantined.isEmpty {
             Button("\(coordinator.pending.count + coordinator.quarantined.count) recording(s) need attention…") {
                 DashboardWindowController.shared.show()

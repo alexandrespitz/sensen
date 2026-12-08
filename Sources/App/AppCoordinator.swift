@@ -26,6 +26,12 @@ final class AppCoordinator: ObservableObject {
     @Published private(set) var lastRecoveryNote: String?
     @Published private(set) var elapsed: TimeInterval = 0
 
+    /// Meeting capture: set while a meeting is recording.
+    @Published private(set) var meetingStartedAt: Date?
+    @Published private(set) var meetingElapsed: TimeInterval = 0
+    /// True while start/stop is in flight (the first start may sit on a prompt).
+    @Published private(set) var meetingBusy = false
+
     @Published var hotkey: HotkeySpec {
         didSet {
             guard hotkey != oldValue else { return }
@@ -107,6 +113,8 @@ final class AppCoordinator: ObservableObject {
     private var elapsedTimer: Timer?
     private var gcTimer: Timer?
     private var hudDelayTask: Task<Void, Never>?
+    private let meetingRecorder = MeetingRecorder()
+    private var meetingTimer: Timer?
 
     init() {
         Prefs.registerDefaults()
@@ -141,6 +149,7 @@ final class AppCoordinator: ObservableObject {
     // MARK: - Startup
 
     func start() {
+        recoverMeetings()
         tap.start(spec: hotkey)
         permissionsService.startPolling()
         controller.collectGarbage()
@@ -188,6 +197,9 @@ final class AppCoordinator: ObservableObject {
     }
 
     func shutdown() {
+        // Finish the meeting properly; if this is skipped (crash, force-quit)
+        // recovery picks it up at the next launch.
+        meetingRecorder.stop()
         if gazeMode { stopGazeSession() }
         controller.finalizeForShutdown()
         tap.stop()
@@ -702,6 +714,107 @@ final class AppCoordinator: ObservableObject {
 
     func dismissRecoveryNote() { lastRecoveryNote = nil }
 
+    // MARK: - Meetings
+
+    var isInMeeting: Bool { meetingStartedAt != nil }
+    var meetingsSupported: Bool { MeetingRecorder.isSupported }
+
+    func toggleMeeting() {
+        guard !meetingBusy else { return }
+        isInMeeting ? stopMeeting() : startMeeting()
+    }
+
+    private func startMeeting() {
+        if !Prefs.meetingConsentShown {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "Record this meeting?"
+            alert.informativeText = "Let people know you're recording; some places require everyone's consent."
+            alert.addButton(withTitle: "Start Recording")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            Prefs.meetingConsentShown = true
+        }
+
+        meetingBusy = true
+        let recorder = meetingRecorder
+        recorder.onFailure = { [weak self] message in
+            Task { @MainActor in
+                self?.hud.show(.message("Meeting recording stopped: \(message)"), autoHideAfter: 6)
+                self?.stopMeeting()
+            }
+        }
+        // Off the main thread: the first start waits on the system-audio prompt.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try recorder.start() }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.meetingBusy = false
+                switch result {
+                case .success(let session):
+                    self.meetingStartedAt = session.start
+                    self.meetingElapsed = 0
+                    self.meetingTimer?.invalidate()
+                    self.meetingTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                        Task { @MainActor in
+                            guard let self, let started = self.meetingStartedAt else { return }
+                            self.meetingElapsed = Date().timeIntervalSince(started)
+                        }
+                    }
+                case .failure(let error):
+                    Log.error("Meeting did not start: \(error.localizedDescription)")
+                    self.hud.show(.message(error.localizedDescription), autoHideAfter: 6)
+                }
+            }
+        }
+    }
+
+    private func stopMeeting() {
+        guard isInMeeting else { return }
+        meetingBusy = true
+        meetingTimer?.invalidate()
+        meetingTimer = nil
+        let recorder = meetingRecorder
+        DispatchQueue.global(qos: .userInitiated).async {
+            let finished = recorder.stop()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.meetingBusy = false
+                self.meetingStartedAt = nil
+                self.meetingElapsed = 0
+                if let finished {
+                    let minutes = Int(finished.durationSeconds / 60)
+                    let seconds = Int(finished.durationSeconds) % 60
+                    self.hud.show(.message(String(format: "Meeting saved — %d:%02d", minutes, seconds)),
+                                  autoHideAfter: 4)
+                }
+            }
+        }
+    }
+
+    func revealMeetings() {
+        AppPaths.ensure()
+        NSWorkspaceReveal.reveal(AppPaths.meetings)
+    }
+
+    /// Meetings a crash or force-quit left in inflight/: repaired and kept.
+    private func recoverMeetings() {
+        let recovered = MeetingStore.recoverAbandoned()
+        guard !recovered.isEmpty else { return }
+        let note = recovered.count == 1
+            ? "Recovered a meeting from before the last quit"
+            : "Recovered \(recovered.count) meetings from before the last quit"
+        lastRecoveryNote = note
+        hud.show(.message(note), autoHideAfter: 6)
+    }
+
+    nonisolated static func clock(_ interval: TimeInterval) -> String {
+        let total = Int(interval)
+        return total >= 3600
+            ? String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+            : String(format: "%d:%02d", total / 60, total % 60)
+    }
+
     // MARK: - Derived UI state
 
     var isRecording: Bool {
@@ -726,6 +839,7 @@ final class AppCoordinator: ObservableObject {
     }
 
     var statusLine: String {
+        if isInMeeting { return "Recording meeting — \(Self.clock(meetingElapsed))" }
         if isRecording { return "Recording…" }
         if isTranscribing { return "Transcribing…" }
         if !permissions.microphone.isGranted { return "Needs microphone access" }

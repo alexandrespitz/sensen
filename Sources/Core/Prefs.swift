@@ -44,6 +44,7 @@ enum Prefs {
         static let tidyEnabled = "tidyEnabled"
         static let copyAfterInsert = "copyAfterInsert"
         static let allowUnverifiedModel = "allowUnverifiedModel"
+        static let meetingConsentShown = "meetingConsentShown"
     }
 
     private static var defaults: UserDefaults { .standard }
@@ -65,6 +66,12 @@ enum Prefs {
     static var hotkey: HotkeySpec {
         get { HotkeySpec.withID(defaults.string(forKey: Key.hotkeyID)) }
         set { defaults.set(newValue.id, forKey: Key.hotkeyID) }
+    }
+
+    /// Whether the one-time "let people know you're recording" note was shown.
+    static var meetingConsentShown: Bool {
+        get { defaults.bool(forKey: Key.meetingConsentShown) }
+        set { defaults.set(newValue, forKey: Key.meetingConsentShown) }
     }
 
     static var autoPaste: Bool {
