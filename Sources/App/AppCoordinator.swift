@@ -41,6 +41,12 @@ final class AppCoordinator: ObservableObject {
     }
 
     @Published var autoPaste: Bool { didSet { Prefs.autoPaste = autoPaste } }
+    @Published var meetingAudioRetention: MeetingAudioRetention {
+        didSet {
+            Prefs.meetingAudioRetention = meetingAudioRetention
+            MeetingStore.pruneAudio(retention: meetingAudioRetention)
+        }
+    }
     @Published var saveHistory: Bool { didSet { Prefs.saveHistory = saveHistory } }
     @Published var retention: AudioRetention {
         didSet {
@@ -114,6 +120,7 @@ final class AppCoordinator: ObservableObject {
     private var gcTimer: Timer?
     private var hudDelayTask: Task<Void, Never>?
     private let meetingRecorder = MeetingRecorder()
+    private lazy var meetingTranscripts = MeetingTranscriptionQueue(worker: worker)
     private var meetingTimer: Timer?
 
     init() {
@@ -122,6 +129,7 @@ final class AppCoordinator: ObservableObject {
 
         hotkey = Prefs.hotkey
         autoPaste = Prefs.autoPaste
+        meetingAudioRetention = Prefs.meetingAudioRetention
         saveHistory = Prefs.saveHistory
         retention = Prefs.retention
         didCompleteOnboarding = Prefs.didCompleteOnboarding
@@ -156,7 +164,10 @@ final class AppCoordinator: ObservableObject {
         refreshPending()
 
         gcTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.controller.collectGarbage() }
+            Task { @MainActor in
+                self?.controller.collectGarbage()
+                MeetingStore.pruneAudio(retention: Prefs.meetingAudioRetention)
+            }
         }
 
         // The ~480 MB model download is the app's only network activity, and it
@@ -738,6 +749,14 @@ final class AppCoordinator: ObservableObject {
 
         meetingBusy = true
         let recorder = meetingRecorder
+        recorder.onSilentSystemAudio = { [weak self] in
+            Task { @MainActor in
+                self?.hud.show(
+                    .message("No sound from other apps yet. If that's wrong, allow Sensen in System Settings › "
+                        + "Privacy & Security › Screen & System Audio Recording."),
+                    autoHideAfter: 10)
+            }
+        }
         recorder.onFailure = { [weak self] message in
             Task { @MainActor in
                 self?.hud.show(.message("Meeting recording stopped: \(message)"), autoHideAfter: 6)
@@ -783,6 +802,7 @@ final class AppCoordinator: ObservableObject {
                 self.meetingStartedAt = nil
                 self.meetingElapsed = 0
                 if let finished {
+                    self.meetingTranscripts.enqueue(finished.folder)
                     let minutes = Int(finished.durationSeconds / 60)
                     let seconds = Int(finished.durationSeconds) % 60
                     self.hud.show(.message(String(format: "Meeting saved — %d:%02d", minutes, seconds)),
@@ -792,14 +812,31 @@ final class AppCoordinator: ObservableObject {
         }
     }
 
+    private func meetingTranscribed(_ outcome: MeetingTranscriptionQueue.Outcome) {
+        if let error = outcome.error {
+            hud.show(.message("Meeting transcript failed: \(error)"), autoHideAfter: 6)
+        } else {
+            hud.show(.message("Meeting transcript ready"), autoHideAfter: 4)
+        }
+    }
+
     func revealMeetings() {
         AppPaths.ensure()
         NSWorkspaceReveal.reveal(AppPaths.meetings)
     }
 
     /// Meetings a crash or force-quit left in inflight/: repaired and kept.
+    /// Then everything without a finished transcript is queued (it waits for
+    /// the model), and old audio is pruned per the retention setting.
     private func recoverMeetings() {
         let recovered = MeetingStore.recoverAbandoned()
+        meetingTranscripts.onFinished = { [weak self] outcome in
+            Task { @MainActor in self?.meetingTranscribed(outcome) }
+        }
+        for folder in MeetingStore.awaitingTranscription() {
+            meetingTranscripts.enqueue(folder)
+        }
+        MeetingStore.pruneAudio(retention: Prefs.meetingAudioRetention)
         guard !recovered.isEmpty else { return }
         let note = recovered.count == 1
             ? "Recovered a meeting from before the last quit"

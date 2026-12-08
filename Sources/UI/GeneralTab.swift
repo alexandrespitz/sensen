@@ -441,6 +441,24 @@ struct GeneralTab: View {
             }
             .pickerStyle(.menu)
 
+            if coordinator.meetingsSupported {
+                Divider()
+
+                Picker(selection: $coordinator.meetingAudioRetention) {
+                    ForEach(MeetingAudioRetention.allCases) { option in
+                        Text(option.label).tag(option)
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Meeting audio")
+                        Text("Transcripts are always kept. Audio is only removed once its transcript exists.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+
             HStack {
                 Button("Show Data Folder") { coordinator.revealDataFolder() }
                 Spacer()

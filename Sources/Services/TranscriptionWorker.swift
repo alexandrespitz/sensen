@@ -55,6 +55,10 @@ final class TranscriptionWorker {
 
     private(set) var lastRealtimeFactor: Double = 0
 
+    /// Dictation jobs queued or running. Meeting transcription waits for this
+    /// to reach zero before each window, so dictation always goes first.
+    private var dictationsInFlight = 0
+
     var state: ModelState {
         stateLock.lock(); defer { stateLock.unlock() }
         return _state
@@ -175,7 +179,31 @@ final class TranscriptionWorker {
     // MARK: - Queue
 
     func enqueue(_ job: Job) {
+        stateLock.lock(); dictationsInFlight += 1; stateLock.unlock()
         continuation?.yield(job)
+    }
+
+    var isDictationIdle: Bool {
+        stateLock.lock(); defer { stateLock.unlock() }
+        return dictationsInFlight == 0
+    }
+
+    /// Returns once no dictation is queued or running.
+    func waitForDictationIdle() async {
+        while !isDictationIdle {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
+    /// One window of meeting audio (16 kHz mono, up to ~30 s) → timed tokens,
+    /// relative to the window's start. Fresh decoder state per window.
+    func transcribeWindow(_ samples: [Float]) async throws -> [TimedToken] {
+        guard let manager else { throw Failure.notReady }
+        var decoderState = TdtDecoderState.make(decoderLayers: decoderLayers)
+        let result = try await manager.transcribe(samples, decoderState: &decoderState, language: languageHint)
+        return (result.tokenTimings ?? []).map {
+            TimedToken(text: $0.token, start: $0.startTime, end: $0.endTime)
+        }
     }
 
     /// One-shot transcription used by the command-line tool.
@@ -185,6 +213,7 @@ final class TranscriptionWorker {
     }
 
     private func process(_ job: Job) async {
+        defer { stateLock.lock(); dictationsInFlight -= 1; stateLock.unlock() }
         onJobStarted?(job)
         guard let manager else {
             onResult?(job, .failure(Failure.notReady))

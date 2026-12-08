@@ -14,6 +14,7 @@ import Foundation
 ///   sensen-cli recover [dir]         repair + transcribe abandoned recordings
 ///   sensen-cli tap-probe             can we create a keyboard tap right now?
 ///   sensen-cli meeting-record <s>    record a meeting (mic + system audio) headless
+///   sensen-cli meeting-transcribe <dir>  write transcript.json / transcript.md
 
 Log.echoToStdout = true
 
@@ -445,6 +446,23 @@ case "meeting-record":
         print("  meta.json\n" + meta)
     }
 
+case "meeting-transcribe":
+    // Transcribes a meeting folder (audio.wav + meta.json) in place.
+    guard args.count > 1 else { fail("usage: sensen-cli meeting-transcribe <meeting-folder>") }
+    let folder = URL(fileURLWithPath: args[1], isDirectory: true)
+    guard MeetingStore.readMeta(in: folder) != nil else { fail("no meta.json in \(folder.path)") }
+    let worker = await makeWorker()
+    let queue = MeetingTranscriptionQueue(worker: worker)
+    let outcome = await queue.transcribe(folder)
+    if let error = outcome.error { fail(error) }
+    print(String(
+        format: "Transcribed %.1fs of stereo audio (both channels) in %.2fs — %.0f× realtime, %d segments",
+        outcome.audioSeconds, outcome.processingSeconds,
+        outcome.processingSeconds > 0 ? outcome.audioSeconds / outcome.processingSeconds : 0, outcome.segments))
+    if let md = try? String(contentsOf: folder.appendingPathComponent(MeetingStore.transcriptMarkdownName), encoding: .utf8) {
+        print("\n" + md)
+    }
+
 default:
     print("""
         sensen-cli — headless side of Sensen
@@ -456,5 +474,6 @@ default:
           recover [dir]            repair and transcribe abandoned recordings
           tap-probe                report permissions and whether a tap can be made
           meeting-record <seconds> record mic + system audio, report levels per channel
+          meeting-transcribe <dir> transcribe a meeting folder into transcript.json/.md
         """)
 }

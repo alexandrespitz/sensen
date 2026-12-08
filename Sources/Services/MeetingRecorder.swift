@@ -41,6 +41,9 @@ final class MeetingRecorder {
 
     /// Fired if recording has to stop by itself (disk full, a source failing).
     var onFailure: (@Sendable (String) -> Void)?
+    /// Fired once if the first minute of system audio is pure silence, which
+    /// usually means macOS has not allowed Sensen to record it.
+    var onSilentSystemAudio: (@Sendable () -> Void)?
 
     private let queue = DispatchQueue(label: "com.alexspitz.sensen.meeting", qos: .userInitiated)
     private let mic = RecorderEngine()
@@ -55,6 +58,7 @@ final class MeetingRecorder {
     private var timer: DispatchSourceTimer?
     private var lastSyncAt: CFAbsoluteTime = 0
     private var failure: String?
+    private var silenceWatch = SilenceWatch()
 
     private let stateLock = NSLock()
     private var running = false
@@ -79,6 +83,7 @@ final class MeetingRecorder {
                 writer = try WavWriter(
                     url: session.audioURL, sampleRate: MeetingMixer.sampleRate, channels: 2)
                 mixer = MeetingMixer()
+                silenceWatch = SilenceWatch()
                 failure = nil
                 var timebase = mach_timebase_info_data_t()
                 mach_timebase_info(&timebase)
@@ -235,6 +240,12 @@ final class MeetingRecorder {
             try writer.append(frames)
         } catch {
             fail(error.localizedDescription)
+        }
+        if !silenceWatch.verdictGiven,
+           silenceWatch.observe(stride(from: 1, to: frames.count, by: 2).lazy.map { frames[$0] })
+        {
+            Log.error("No system audio in the first minute of the meeting — permission may be missing")
+            onSilentSystemAudio?()
         }
     }
 

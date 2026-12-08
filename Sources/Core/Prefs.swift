@@ -45,6 +45,7 @@ enum Prefs {
         static let copyAfterInsert = "copyAfterInsert"
         static let allowUnverifiedModel = "allowUnverifiedModel"
         static let meetingConsentShown = "meetingConsentShown"
+        static let meetingAudioRetention = "meetingAudioRetention"
     }
 
     private static var defaults: UserDefaults { .standard }
@@ -72,6 +73,12 @@ enum Prefs {
     static var meetingConsentShown: Bool {
         get { defaults.bool(forKey: Key.meetingConsentShown) }
         set { defaults.set(newValue, forKey: Key.meetingConsentShown) }
+    }
+
+    /// Meeting audio is kept unless the user picks a limit.
+    static var meetingAudioRetention: MeetingAudioRetention {
+        get { MeetingAudioRetention(rawValue: defaults.string(forKey: Key.meetingAudioRetention) ?? "") ?? .keep }
+        set { defaults.set(newValue.rawValue, forKey: Key.meetingAudioRetention) }
     }
 
     static var autoPaste: Bool {

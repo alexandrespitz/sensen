@@ -25,6 +25,11 @@ enum MeetingStore {
         var channels: [String] = MeetingStore.channelNames
         /// Set when the meeting was rebuilt by recovery rather than stopped.
         var recovered: Bool?
+        var transcriptStatus: TranscriptStatus?
+        /// Why transcription failed, when it did.
+        var transcriptError: String?
+        /// Set once the audio has been removed under the retention setting.
+        var audioDeleted: Bool?
 
         enum CodingKeys: String, CodingKey {
             case schemaVersion = "schema_version"
@@ -32,8 +37,21 @@ enum MeetingStore {
             case durationSeconds = "duration_s"
             case appVersion = "app_version"
             case channels, recovered
+            case transcriptStatus = "transcript_status"
+            case transcriptError = "transcript_error"
+            case audioDeleted = "audio_deleted"
         }
     }
+
+    enum TranscriptStatus: String, Codable {
+        case pending, done, failed
+    }
+
+    static let transcriptJSONName = "transcript.json"
+    static let transcriptMarkdownName = "transcript.md"
+    /// Reserved for user corrections; documented in docs/meeting-format.md,
+    /// not written yet.
+    static let correctionsFileName = "corrections.jsonl"
 
     /// A meeting being recorded.
     struct Session {
@@ -88,6 +106,101 @@ enum MeetingStore {
             durationSeconds: durationSeconds, appVersion: appVersion)
         try writeMeta(meta, in: session.folder)
         return try moveOutOfInflight(session.folder)
+    }
+
+    // MARK: - Transcription status
+
+    /// The allowed moves: anything can be queued (again), and only a queued
+    /// meeting can finish or fail.
+    static func canMove(from old: TranscriptStatus?, to new: TranscriptStatus) -> Bool {
+        switch new {
+        case .pending: return true
+        case .done, .failed: return old == .pending
+        }
+    }
+
+    /// Records a status change in meta.json. Returns false (and changes
+    /// nothing) for a move `canMove` does not allow, or a missing meta.json.
+    @discardableResult
+    static func setTranscriptStatus(_ status: TranscriptStatus, error: String? = nil, in folder: URL) -> Bool {
+        guard var meta = readMeta(in: folder), canMove(from: meta.transcriptStatus, to: status) else {
+            return false
+        }
+        meta.transcriptStatus = status
+        meta.transcriptError = status == .failed ? (error ?? "unknown error") : nil
+        do {
+            try writeMeta(meta, in: folder)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Finished meetings whose transcript is not done yet: never queued
+    /// (no status), or queued when the app last quit (pending).
+    static func awaitingTranscription() -> [URL] {
+        finishedMeetings().filter { folder in
+            guard let meta = readMeta(in: folder), meta.audioDeleted != true else { return false }
+            return meta.transcriptStatus == nil || meta.transcriptStatus == .pending
+        }
+    }
+
+    /// Every meeting folder outside inflight/, oldest first.
+    static func finishedMeetings() -> [URL] {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(
+            at: AppPaths.meetings, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+        else { return [] }
+        return entries
+            .filter { $0.lastPathComponent != AppPaths.meetingsInflight.lastPathComponent }
+            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// Writes transcript.json and transcript.md into the meeting folder.
+    static func writeTranscript(_ file: MeetingTranscriptFile, title: String, in folder: URL) throws {
+        let json = folder.appendingPathComponent(transcriptJSONName)
+        try file.jsonData().write(to: json, options: .atomic)
+        AppPaths.protectFile(json)
+        let md = folder.appendingPathComponent(transcriptMarkdownName)
+        try Data(file.markdown(title: title).utf8).write(to: md, options: .atomic)
+        AppPaths.protectFile(md)
+    }
+
+    // MARK: - Audio retention
+
+    /// The meetings whose audio is due for deletion. Only transcribed meetings
+    /// qualify: audio is never removed before its transcript exists.
+    static func audioDueForDeletion(
+        _ metas: [(folder: URL, meta: Meta)], retention: MeetingAudioRetention, now: Date
+    ) -> [URL] {
+        guard let days = retention.days else { return [] }
+        let cutoff = now.addingTimeInterval(-Double(days) * 86_400)
+        return metas.compactMap { entry in
+            let ended = entry.meta.end ?? entry.meta.start
+            guard entry.meta.transcriptStatus == .done, entry.meta.audioDeleted != true, ended < cutoff
+            else { return nil }
+            return entry.folder
+        }
+    }
+
+    /// Applies the retention setting. Returns how many recordings were removed.
+    @discardableResult
+    static func pruneAudio(retention: MeetingAudioRetention, now: Date = Date()) -> Int {
+        let metas = finishedMeetings().compactMap { folder in readMeta(in: folder).map { (folder, $0) } }
+        var removed = 0
+        for folder in audioDueForDeletion(metas, retention: retention, now: now) {
+            let audio = folder.appendingPathComponent(audioFileName)
+            guard (try? FileManager.default.removeItem(at: audio)) != nil
+                || !FileManager.default.fileExists(atPath: audio.path),
+                var meta = readMeta(in: folder)
+            else { continue }
+            meta.audioDeleted = true
+            try? writeMeta(meta, in: folder)
+            removed += 1
+        }
+        if removed > 0 { Log.info("Removed audio of \(removed) transcribed meeting(s) (\(retention.rawValue))") }
+        return removed
     }
 
     // MARK: - Recovery
@@ -211,5 +324,30 @@ enum MeetingStore {
                 codingPath: decoder.codingPath, debugDescription: "not an ISO 8601 date: \(text)"))
         }
         return d
+    }
+}
+
+/// How long meeting audio is kept once its transcript exists.
+enum MeetingAudioRetention: String, CaseIterable, Identifiable {
+    case keep
+    case sevenDays
+    case thirtyDays
+
+    var id: String { rawValue }
+
+    var days: Int? {
+        switch self {
+        case .keep: return nil
+        case .sevenDays: return 7
+        case .thirtyDays: return 30
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .keep: return "Keep meeting audio"
+        case .sevenDays: return "Delete after 7 days"
+        case .thirtyDays: return "Delete after 30 days"
+        }
     }
 }
