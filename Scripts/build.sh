@@ -50,6 +50,11 @@ rm -rf dist
 mkdir -p dist
 cp -R "$APP" dist/
 
+# The read-only `sensen` reader, embedded by the SensenReader target.
+READER="dist/Sensen.app/Contents/Helpers/sensen"
+READER_ID="com.alexspitz.sensen.reader"
+[[ -x "$READER" ]] || { echo "Build produced no reader at $READER"; exit 1; }
+
 # The identity lives in its own keychain (made by `make cert`) whose key has a
 # prompt-free ACL — signing works from scripts and CI with no dialogs. It shows
 # as "untrusted" in Keychain Access; that is fine: end users see "unidentified
@@ -63,7 +68,14 @@ if security find-certificate -c "$CERT_NAME" "$SIGN_KEYCHAIN" >/dev/null 2>&1; t
   [[ -n "$CERT_SHA1" ]] || { echo "ERROR: certificate hash not found"; exit 1; }
   # The alarm turns any keychain hang into a loud failure. Signing once
   # produced an ad-hoc app because exactly this hang was silently killed.
-  perl -e 'alarm 30; exec @ARGV' codesign --force --deep \
+  # Nested code first, each with its own identifier and requirement, then
+  # the app. No --deep: it would stamp the app's requirement on the helper.
+  perl -e 'alarm 30; exec @ARGV' codesign --force \
+    --sign "$CERT_NAME" --keychain "$SIGN_KEYCHAIN" --timestamp=none \
+    --identifier "$READER_ID" \
+    --requirements "=designated => identifier \"$READER_ID\" and certificate leaf = H\"$CERT_SHA1\"" \
+    "$READER" &&
+  perl -e 'alarm 30; exec @ARGV' codesign --force \
     --sign "$CERT_NAME" --keychain "$SIGN_KEYCHAIN" --timestamp=none \
     --requirements "=designated => identifier \"$BUNDLE_ID\" and certificate leaf = H\"$CERT_SHA1\"" \
     dist/Sensen.app || {
@@ -75,11 +87,15 @@ if security find-certificate -c "$CERT_NAME" "$SIGN_KEYCHAIN" >/dev/null 2>&1; t
 else
   echo "==> No '$CERT_NAME' identity — signing ad-hoc."
   echo "    Run 'make cert' once to stop permission grants resetting per build."
-  codesign --force --deep --sign "-" --timestamp=none dist/Sensen.app
+  codesign --force --sign "-" --timestamp=none --identifier "$READER_ID" "$READER"
+  codesign --force --sign "-" --timestamp=none dist/Sensen.app
 fi
 
 codesign -dv dist/Sensen.app 2>&1 | sed 's/^/    /'
 codesign -d -r- dist/Sensen.app 2>&1 | grep designated | sed 's/^/    /'
+codesign -d -r- "$READER" 2>&1 | grep designated | sed 's/^/    /'
+codesign --verify --strict --deep dist/Sensen.app
+echo "==> Signature verified (app and Contents/Helpers/sensen)"
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
   dist/Sensen.app/Contents/Info.plist)

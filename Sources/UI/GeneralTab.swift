@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct GeneralTab: View {
@@ -13,6 +14,7 @@ struct GeneralTab: View {
                 microphoneCard
                 learningCard
                 settingsCard
+                if coordinator.meetingsSupported { aiToolsCard }
                 aboutCard
             }
             .padding(20)
@@ -483,6 +485,50 @@ struct GeneralTab: View {
                     + "contains nothing of yours) — remove it by deleting "
                     + "~/Library/Application Support/FluidAudio.")
             }
+        }
+    }
+
+    // MARK: - AI tools
+
+    @State private var copiedMCPCommand = false
+
+    /// The helper inside this copy of the app, so the line is right wherever
+    /// Sensen is installed (normally /Applications/Sensen.app).
+    private var mcpCommand: String {
+        let path = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/sensen").path
+        let quoted = path.contains(" ") ? "\"\(path)\"" : path
+        return "claude mcp add sensen -- \(quoted) mcp"
+    }
+
+    private var aiToolsCard: some View {
+        SectionCard(
+            title: "Use with Claude Code / AI tools",
+            subtitle: "Let an AI tool list, read and search your meeting transcripts."
+        ) {
+            HStack(spacing: 8) {
+                Text(mcpCommand)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                    .lineLimit(2)
+                    .padding(6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.06)))
+                Button(copiedMCPCommand ? "Copied" : "Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(mcpCommand, forType: .string)
+                    copiedMCPCommand = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copiedMCPCommand = false }
+                }
+            }
+
+            Text(
+                "Paste it in Terminal once. The tool is read-only: it can't record, change or "
+                + "delete anything, and it opens no network connection. But what it reads goes to "
+                + "the AI tool you connect, and from there to that tool's model provider."
+            )
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

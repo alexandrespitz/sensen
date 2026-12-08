@@ -45,6 +45,15 @@ targets:
     dependencies:
       - package: FluidAudio
         product: FluidAudio
+      # The read-only `sensen` reader ships inside the app, at
+      # Contents/Helpers/sensen. Not Contents/MacOS: on a case-insensitive
+      # disk "sensen" there would be the app's own "Sensen" executable.
+      - target: SensenReader
+        embed: true
+        codeSign: false
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.sensen
@@ -83,11 +92,27 @@ targets:
         PRODUCT_NAME: sensen-cli
         PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.sensen.cli
 
+  # `sensen`: read-only meetings reader and stdio MCP server. Deliberately
+  # built from Sources/Reader alone, with none of the app's writing code.
+  SensenReader:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Sources/Reader
+      - path: Sources/SensenTool
+    settings:
+      base:
+        PRODUCT_NAME: sensen
+        PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.sensen.reader
+        GENERATE_INFOPLIST_FILE: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+
   SensenTests:
     type: bundle.unit-test
     platform: macOS
     sources:
       - path: Sources/Core
+      - path: Sources/Reader
       - path: Tests
     settings:
       base:
@@ -100,6 +125,7 @@ schemes:
       targets:
         Sensen: all
         SensenCLI: all
+        SensenReader: all
     run:
       config: Debug
     test:

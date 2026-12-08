@@ -134,3 +134,32 @@ A readable copy of the same segments:
 The name is reserved for user corrections to the transcript, one JSON object
 per line, appended as they are made. Sensen does not write or read it yet.
 Tools must not create a different file under this name.
+
+## Reading meetings from other tools
+
+`Sensen.app/Contents/Helpers/sensen` is a read-only reader for this folder.
+It never writes, moves, deletes or records anything, and it opens no
+network sockets (a test scans its sources for writing APIs).
+
+```
+sensen meetings list [--limit N] [--json]
+sensen meetings show <id> [--json]        # transcript.md, or transcript.json with --json
+sensen meetings search <text> [--json]    # case-insensitive, across all transcripts
+sensen mcp                                # stdio MCP server
+```
+
+The MCP server speaks JSON-RPC 2.0 over stdin/stdout, one message per line,
+and offers three read-only tools: `list_meetings`, `get_transcript` and
+`search_transcripts`. To use it with Claude Code:
+
+```
+claude mcp add sensen -- /Applications/Sensen.app/Contents/Helpers/sensen mcp
+```
+
+It reads `$SENSEN_HOME/meetings` if `SENSEN_HOME` is set, otherwise
+`~/Library/Application Support/Sensen/meetings`. Meetings still under
+`inflight/` are left out.
+
+The helper is in `Contents/Helpers`, not `Contents/MacOS`: on the default
+case-insensitive disk, `Contents/MacOS/sensen` would be the app's own
+`Sensen` executable.
