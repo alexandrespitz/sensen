@@ -52,6 +52,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Sensen lives in the menu bar, which can hide its icon when the bar is
+    /// full. Opening Sensen again (Finder, Spotlight, Launchpad, `open -a`)
+    /// brings its window up instead of doing nothing.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MainActor.assumeIsolated { DashboardWindowController.shared.show() }
+        return false
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
             AppCoordinator.shared.shutdown()
