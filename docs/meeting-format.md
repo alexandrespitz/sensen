@@ -38,10 +38,10 @@ minute gets `-2`, then `-3`, and so on. The folder name is the meeting's `id`.
    transcribed on the Mac, and `transcript.json` / `transcript.md` are written
    (`"done"`), or the error is recorded (`"failed"`). Dictation always goes
    first; a meeting waits between ~30 s windows.
-5. **Retention.** Audio is kept by default. With the "Meeting audio" setting at
-   7 or 30 days, `audio.wav` is deleted that long after the meeting ends, but
-   only once the transcript is done. `meta.json` then has `"audio_deleted": true`.
-   Transcripts are never deleted automatically.
+5. **Retention.** `audio.wav` is deleted 30 days after the meeting ends, but
+   only once the transcript is done, and never if the meeting is pinned with
+   "Keep audio" (`"keep_audio": true`). `meta.json` then has
+   `"audio_deleted": true`. Transcripts are never deleted automatically.
 
 ## audio.wav
 
@@ -137,7 +137,8 @@ from the Mac's calendars on the Mac; nothing is fetched from the network.
   "transcribed_at": "2026-12-08T22:26:10Z",
   "segments": [
     { "start_s": 3.12, "end_s": 5.48, "channel": "me", "speaker": null, "text": "Can you hear me?" },
-    { "start_s": 6.02, "end_s": 8.90, "channel": "them", "speaker": null, "text": "Yes, loud and clear." }
+    { "start_s": 6.02, "end_s": 8.90, "channel": "them", "speaker": "Dana Lee", "cluster": "S1", "text": "Yes, loud and clear." },
+    { "start_s": 9.40, "end_s": 11.2, "channel": "them", "speaker": null, "cluster": "S2", "text": "Same here." }
   ]
 }
 ```
@@ -149,8 +150,14 @@ from the Mac's calendars on the Mac; nothing is fetched from the network.
   a tie). Times are seconds from the start of the meeting, to the millisecond.
 - A segment ends at a pause longer than 0.8 s, at the end of a sentence, or
   after about 15 s.
-- `speaker` is always `null` for now; it is reserved for telling people apart
-  within the `them` channel.
+- A segment also ends where the voice on the `them` channel changes.
+- `cluster` (`them` only, optional) is the voice diarization found: `S1`,
+  `S2`… in order of first speech, as listed in `speakers.json`. Absent when
+  diarization did not run.
+- `speaker` is the person's name once the user has named that voice (or Sensen
+  recognised it from an earlier meeting), else `null`. The `me` channel is
+  always the Mac's user and has `null`. When a name changes (rename, merge),
+  Sensen rewrites `speaker` here and the labels in transcript.md.
 
 ## transcript.md
 
@@ -160,8 +167,46 @@ A readable copy of the same segments:
 # Meeting — December 8, 2026 at 5:24 PM
 
 [00:00:03] Me: Can you hear me?
-[00:00:06] Them: Yes, loud and clear.
+[00:00:06] Dana Lee: Yes, loud and clear.
+[00:00:09] Speaker 2: Same here.
 ```
+
+Unnamed voices are `Speaker N` (from cluster `SN`); `Them` appears only when
+the `them` channel was not diarized.
+
+## speakers.json
+
+Written with the transcript when the `them` channel was diarized (on this Mac,
+with FluidAudio's offline pipeline). Mode 0600.
+
+```json
+{
+  "schema_version": 1,
+  "clusters": [
+    { "id": "S1", "seconds": 26.2, "clip_start_s": 32.2, "clip_end_s": 37.2,
+      "embedding": [0.0123, "… 256 numbers …"],
+      "person_id": "6F1C…", "name": "Dana Lee", "how": "matched", "score": 0.937 },
+    { "id": "S2", "seconds": 20.7, "clip_start_s": 8.8, "clip_end_s": 13.8,
+      "embedding": ["…"] }
+  ]
+}
+```
+
+| key            | meaning                                                              |
+|----------------|----------------------------------------------------------------------|
+| `id`           | the cluster, as used by `cluster` in transcript.json                 |
+| `seconds`      | how long this voice speaks                                           |
+| `clip_*_s`     | up to 5 s from its longest turn: what "Who is this?" plays           |
+| `embedding`    | the voice signature (unit vector). Removed when the person is forgotten |
+| `person_id`    | the person in people.json, once known                                |
+| `name`         | the name shown for this voice                                        |
+| `how`          | `matched` (recognised automatically) or `named` (the user said)      |
+| `score`        | cosine similarity of a match; the threshold is 0.70                  |
+
+The people themselves live in `people.json` in the data folder (not in a
+meeting): each named person with up to 20 voice embeddings. Both files are
+biometric data: they stay on this Mac, are excluded from Time Machine, and
+the People section's Forget deletes them.
 
 ## corrections.jsonl (reserved)
 

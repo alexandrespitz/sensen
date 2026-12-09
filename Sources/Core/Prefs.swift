@@ -1,28 +1,12 @@
 import Foundation
 
-/// How long a WAV is kept once its transcript is safely in history.
-enum AudioRetention: String, CaseIterable, Identifiable {
-    case immediate
-    case oneDay
-    case sevenDays
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .immediate: return "Delete right after transcribing"
-        case .oneDay: return "Keep for 1 day"
-        case .sevenDays: return "Keep for 7 days"
-        }
-    }
-
-    var seconds: TimeInterval? {
-        switch self {
-        case .immediate: return nil
-        case .oneDay: return 24 * 3600
-        case .sevenDays: return 7 * 24 * 3600
-        }
-    }
+/// Audio (dictation and meetings) is deleted this long after it was
+/// recorded, and never before its transcript exists. Transcripts are kept.
+/// A meeting pinned with "Keep audio" is exempt, and so is dictation audio
+/// when "Keep my dictation audio" is on.
+enum AudioRetention {
+    static let days = 30
+    static var seconds: TimeInterval { Double(days) * 86_400 }
 }
 
 /// Settings live in UserDefaults and are read from several threads (delivery
@@ -34,7 +18,10 @@ enum Prefs {
         static let hotkeyID = "hotkeyID"
         static let autoPaste = "autoPaste"
         static let saveHistory = "saveHistory"
+        /// Retired in 2.0.0-beta.3; read once by the migration.
         static let retention = "audioRetention"
+        static let keepDictationAudio = "keepDictationAudio"
+        static let retentionMigrated = "retentionMigrated30d"
         static let didOnboard = "didCompleteOnboarding"
         static let launchAtLogin = "launchAtLogin"
         static let livePreview = "livePreview"
@@ -58,7 +45,6 @@ enum Prefs {
             Key.hotkeyID: HotkeySpec.default.id,
             Key.autoPaste: true,
             Key.saveHistory: true,
-            Key.retention: AudioRetention.oneDay.rawValue,
             Key.didOnboard: false,
             Key.launchAtLogin: false,
             Key.livePreview: true,
@@ -80,10 +66,29 @@ enum Prefs {
         set { defaults.set(newValue, forKey: Key.meetingConsentShown) }
     }
 
-    /// Meeting audio is kept unless the user picks a limit.
-    static var meetingAudioRetention: MeetingAudioRetention {
-        get { MeetingAudioRetention(rawValue: defaults.string(forKey: Key.meetingAudioRetention) ?? "") ?? .keep }
-        set { defaults.set(newValue.rawValue, forKey: Key.meetingAudioRetention) }
+    /// Exempts dictation audio from the 30-day deletion. Off by default.
+    static var keepDictationAudio: Bool {
+        get { defaults.bool(forKey: Key.keepDictationAudio) }
+        set { defaults.set(newValue, forKey: Key.keepDictationAudio) }
+    }
+
+    /// One-time move from the old retention pickers to the 30-day rule.
+    ///
+    /// Meeting audio used to be kept forever unless a limit was picked, so
+    /// meetings recorded under "Keep meeting audio" (the old default) are
+    /// pinned: nothing recorded before this version loses its audio without
+    /// the user choosing. A 7- or 30-day choice needs no pins. Dictation's old
+    /// 1-day / 7-day / immediate choices all become the 30-day default, with
+    /// "Keep my dictation audio" off. Returns how many meetings were pinned.
+    @discardableResult
+    static func migrateRetention(store: UserDefaults = .standard, pin: () -> Int) -> Int {
+        guard !store.bool(forKey: Key.retentionMigrated) else { return 0 }
+        let oldMeeting = store.string(forKey: Key.meetingAudioRetention) ?? "keep"
+        let pinned = oldMeeting == "keep" ? pin() : 0
+        store.removeObject(forKey: Key.meetingAudioRetention)
+        store.removeObject(forKey: Key.retention)
+        store.set(true, forKey: Key.retentionMigrated)
+        return pinned
     }
 
     /// Read the Mac's calendars to name meetings and offer Join & Record.
@@ -113,11 +118,6 @@ enum Prefs {
     static var saveHistory: Bool {
         get { defaults.bool(forKey: Key.saveHistory) }
         set { defaults.set(newValue, forKey: Key.saveHistory) }
-    }
-
-    static var retention: AudioRetention {
-        get { AudioRetention(rawValue: defaults.string(forKey: Key.retention) ?? "") ?? .oneDay }
-        set { defaults.set(newValue.rawValue, forKey: Key.retention) }
     }
 
     static var didCompleteOnboarding: Bool {

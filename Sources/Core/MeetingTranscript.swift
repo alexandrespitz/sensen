@@ -25,6 +25,17 @@ struct TranscriptSegment: Equatable {
     var end: Double
     var channel: MeetingChannel
     var text: String
+    /// The diarization cluster ("S1", "S2"…) on the "them" channel.
+    var cluster: String? = nil
+    /// The person's name, once known.
+    var speaker: String? = nil
+}
+
+/// A stretch of one voice on the "them" channel, from diarization.
+struct SpeakerTurn: Equatable {
+    var start: Double
+    var end: Double
+    var cluster: String
 }
 
 struct TranscriptModel: Codable, Equatable {
@@ -132,35 +143,69 @@ enum SegmentBuilder {
     /// Segments longer than this break at the next word.
     static let maximumLength = 15.0
 
-    static func segments(from tokens: [TimedToken], channel: MeetingChannel) -> [TranscriptSegment] {
+    /// With `turns`, a segment also breaks where the voice changes (at a word
+    /// boundary), and each segment carries the cluster it mostly belongs to.
+    static func segments(
+        from tokens: [TimedToken], channel: MeetingChannel, turns: [SpeakerTurn] = []
+    ) -> [TranscriptSegment] {
         var segments: [TranscriptSegment] = []
         var current: [TimedToken] = []
+        var currentCluster: String?
 
         func close() {
             guard let first = current.first, let last = current.last else { return }
             let text = normalize(current.map(\.text).joined())
             if !text.isEmpty {
-                segments.append(TranscriptSegment(start: first.start, end: last.end, channel: channel, text: text))
+                var segment = TranscriptSegment(start: first.start, end: last.end, channel: channel, text: text)
+                if !turns.isEmpty { segment.cluster = dominantCluster(start: first.start, end: last.end, turns: turns) }
+                segments.append(segment)
             }
             current = []
         }
 
         for token in tokens.sorted(by: { $0.start < $1.start }) {
+            let startsWord = token.text.hasPrefix(" ")
+            let cluster = turns.isEmpty ? nil : clusterAt(token, turns: turns)
             if let last = current.last, let first = current.first {
-                let startsWord = token.text.hasPrefix(" ")
                 let gap = token.start - last.end
                 let sentenceEnded = last.text.last.map { ".?!".contains($0) } ?? false
+                let voiceChanged = startsWord && cluster != nil && currentCluster != nil && cluster != currentCluster
                 if gap > pause
+                    || voiceChanged
                     || (startsWord && sentenceEnded)
                     || (startsWord && token.start - first.start > maximumLength)
                 {
                     close()
                 }
             }
+            if current.isEmpty || (startsWord && cluster != nil) { currentCluster = cluster ?? currentCluster }
             current.append(token)
         }
         close()
         return segments
+    }
+
+    /// The turn under a token's middle, else the nearest one within half a second.
+    static func clusterAt(_ token: TimedToken, turns: [SpeakerTurn]) -> String? {
+        let t = (token.start + token.end) / 2
+        if let hit = turns.first(where: { $0.start <= t && t < $0.end }) { return hit.cluster }
+        let nearest = turns.min { distance(t, $0) < distance(t, $1) }
+        return nearest.flatMap { distance(t, $0) <= 0.5 ? $0.cluster : nil }
+    }
+
+    /// The cluster that covers most of [start, end].
+    static func dominantCluster(start: Double, end: Double, turns: [SpeakerTurn]) -> String? {
+        var overlap: [String: Double] = [:]
+        for turn in turns {
+            let o = min(end, turn.end) - max(start, turn.start)
+            if o > 0 { overlap[turn.cluster, default: 0] += o }
+        }
+        if let best = overlap.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }) { return best.key }
+        return clusterAt(TimedToken(text: "", start: start, end: end), turns: turns)
+    }
+
+    private static func distance(_ t: Double, _ turn: SpeakerTurn) -> Double {
+        t < turn.start ? turn.start - t : (t >= turn.end ? t - turn.end : 0)
     }
 
     static func normalize(_ text: String) -> String {
@@ -189,6 +234,17 @@ enum MeetingTranscriber {
         engine: SpeechEngine,
         between: () async -> Void = {}
     ) async throws -> [TranscriptSegment] {
+        let tokens = try await tokens(samples, engine: engine, between: between)
+        return SegmentBuilder.segments(from: tokens, channel: channel)
+    }
+
+    /// The channel's tokens on its own timeline, before they become segments
+    /// (so diarization can shape the segments of the "them" channel).
+    static func tokens(
+        _ samples: [Float],
+        engine: SpeechEngine,
+        between: () async -> Void = {}
+    ) async throws -> [TimedToken] {
         var tokens: [TimedToken] = []
         for window in MeetingChunker.windows(for: samples) {
             let audio = samples[window.audio]
@@ -200,7 +256,7 @@ enum MeetingTranscriber {
             let found = try await engine.transcribeWindow(chunk)
             tokens += MeetingChunker.ownedTokens(found, window: window)
         }
-        return SegmentBuilder.segments(from: tokens, channel: channel)
+        return tokens
     }
 }
 
@@ -215,9 +271,11 @@ struct MeetingTranscriptFile: Codable, Equatable {
         var channel: MeetingChannel
         var speaker: String?
         var text: String
+        /// Diarization cluster on the "them" channel ("S1"…), when known.
+        var cluster: String? = nil
 
         enum CodingKeys: String, CodingKey {
-            case start = "start_s", end = "end_s", channel, speaker, text
+            case start = "start_s", end = "end_s", channel, speaker, text, cluster
         }
 
         // Written out explicitly so "speaker": null is always present.
@@ -228,6 +286,14 @@ struct MeetingTranscriptFile: Codable, Equatable {
             try c.encode(channel, forKey: .channel)
             try c.encode(speaker, forKey: .speaker)
             try c.encode(text, forKey: .text)
+            try c.encodeIfPresent(cluster, forKey: .cluster)
+        }
+
+        /// The name, else "Speaker 2" for an unnamed voice, else Me / Them.
+        var label: String {
+            if let speaker, !speaker.isEmpty { return speaker }
+            if let cluster, let n = Int(cluster.dropFirst()) { return "Speaker \(n)" }
+            return channel.label
         }
     }
 
@@ -244,7 +310,8 @@ struct MeetingTranscriptFile: Codable, Equatable {
         self.model = model
         self.transcribedAt = transcribedAt
         self.segments = segments.map {
-            Segment(start: Self.ms($0.start), end: Self.ms($0.end), channel: $0.channel, speaker: nil, text: $0.text)
+            Segment(start: Self.ms($0.start), end: Self.ms($0.end), channel: $0.channel, speaker: $0.speaker,
+                    text: $0.text, cluster: $0.cluster)
         }
     }
 
@@ -265,7 +332,7 @@ struct MeetingTranscriptFile: Codable, Equatable {
     func markdown(title: String) -> String {
         var lines = ["# \(title)", ""]
         for segment in segments {
-            lines.append("[\(Self.timestamp(segment.start))] \(segment.channel.label): \(segment.text)")
+            lines.append("[\(Self.timestamp(segment.start))] \(segment.label): \(segment.text)")
         }
         return lines.joined(separator: "\n") + "\n"
     }
@@ -273,6 +340,16 @@ struct MeetingTranscriptFile: Codable, Equatable {
     static func timestamp(_ seconds: Double) -> String {
         let total = max(0, Int(seconds))
         return String(format: "%02d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+    }
+
+    /// Puts names on the "them" segments: cluster id → name (nil clears it).
+    func naming(_ names: [String: String?]) -> MeetingTranscriptFile {
+        var copy = self
+        for i in copy.segments.indices {
+            guard let cluster = copy.segments[i].cluster, let name = names[cluster] else { continue }
+            copy.segments[i].speaker = name
+        }
+        return copy
     }
 }
 

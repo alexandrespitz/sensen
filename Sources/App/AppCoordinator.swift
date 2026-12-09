@@ -75,16 +75,14 @@ final class AppCoordinator: ObservableObject {
     @Published var windowSection: WindowSection = .meetings
     /// Bumped whenever a meeting folder changes, so the window reloads.
     @Published var meetingsVersion = 0
-    @Published var meetingAudioRetention: MeetingAudioRetention {
-        didSet {
-            Prefs.meetingAudioRetention = meetingAudioRetention
-            MeetingStore.pruneAudio(retention: meetingAudioRetention)
-        }
-    }
+    /// Voice memory: the people the user has named.
+    @Published var people: [VoicePerson] = []
+    @Published var peopleMeetingCounts: [UUID: Int] = [:]
+    @Published var peopleError: String?
     @Published var saveHistory: Bool { didSet { Prefs.saveHistory = saveHistory } }
-    @Published var retention: AudioRetention {
+    @Published var keepDictationAudio: Bool {
         didSet {
-            Prefs.retention = retention
+            Prefs.keepDictationAudio = keepDictationAudio
             controller.collectGarbage()
         }
     }
@@ -166,9 +164,8 @@ final class AppCoordinator: ObservableObject {
         useCalendar = Prefs.useCalendar
         excludedCalendarIDs = Prefs.excludedCalendarIDs
         offerToRecordCalls = Prefs.offerToRecordCalls
-        meetingAudioRetention = Prefs.meetingAudioRetention
         saveHistory = Prefs.saveHistory
-        retention = Prefs.retention
+        keepDictationAudio = Prefs.keepDictationAudio
         didCompleteOnboarding = Prefs.didCompleteOnboarding
         launchAtLogin = LaunchAtLoginService.isEnabled
         livePreview = Prefs.livePreview
@@ -194,8 +191,10 @@ final class AppCoordinator: ObservableObject {
     // MARK: - Startup
 
     func start() {
+        // First: it also runs the one-time retention migration, before any pruning.
         recoverMeetings()
         startCalendarAndMicWatch()
+        reloadPeople()
         tap.start(spec: hotkey)
         permissionsService.startPolling()
         controller.collectGarbage()
@@ -204,7 +203,7 @@ final class AppCoordinator: ObservableObject {
         gcTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.controller.collectGarbage()
-                MeetingStore.pruneAudio(retention: Prefs.meetingAudioRetention)
+                MeetingStore.pruneAudio()
             }
         }
 
@@ -660,7 +659,7 @@ final class AppCoordinator: ObservableObject {
         hotkey = Prefs.hotkey
         autoPaste = Prefs.autoPaste
         saveHistory = Prefs.saveHistory
-        retention = Prefs.retention
+        keepDictationAudio = Prefs.keepDictationAudio
         livePreview = Prefs.livePreview
         playSounds = Prefs.playSounds
         tidyEnabled = Prefs.tidyEnabled
@@ -904,7 +903,14 @@ final class AppCoordinator: ObservableObject {
             hud.show(.message("Meeting transcript failed: \(error)"), autoHideAfter: 6)
         } else {
             hud.show(.message("Meeting transcript ready"), autoHideAfter: 4)
+            if outcome.unknownSpeakers > 0 {
+                notifier.askWhoIsThis(
+                    meetingID: outcome.folder.lastPathComponent,
+                    meetingTitle: MeetingStore.title(for: outcome.folder),
+                    unknownCount: outcome.unknownSpeakers)
+            }
         }
+        reloadPeople()
     }
 
     func revealMeetings() {
@@ -923,7 +929,9 @@ final class AppCoordinator: ObservableObject {
         for folder in MeetingStore.awaitingTranscription() {
             meetingTranscripts.enqueue(folder)
         }
-        MeetingStore.pruneAudio(retention: Prefs.meetingAudioRetention)
+        let pinned = Prefs.migrateRetention(pin: MeetingStore.pinAllAudio)
+        if pinned > 0 { Log.info("Retention: pinned the audio of \(pinned) meeting(s) recorded under 'Keep meeting audio'") }
+        MeetingStore.pruneAudio()
         guard !recovered.isEmpty else { return }
         let note = recovered.count == 1
             ? "Recovered a meeting from before the last quit"

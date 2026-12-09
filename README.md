@@ -100,9 +100,29 @@ The first time, macOS asks to let Sensen record system audio. If the other
 side stays silent for the first minute, Sensen tells you where to allow it:
 System Settings → Privacy & Security → Screen & System Audio Recording.
 
+With **Use my calendar** on (Settings), the menu shows your next meeting with
+a **Join & Record** button that opens its Zoom, Meet, Teams or Webex link and
+starts recording, and the recording takes the event's title and attendees.
+Sensen reads the calendars macOS already has (add Google in System Settings →
+Internet Accounts); it never changes them. When another app starts using the
+mic, Sensen offers to record with a notification. It never starts on its own.
+
+**Who said what.** Sensen tells the voices on the other end apart, on this
+Mac, and labels them Speaker 1, Speaker 2… The first time it hears a voice it
+asks "Who is this?" in the meeting's view: play a 5-second clip, pick an
+attendee or type a name. From then on it recognises that person in later
+meetings. To do that, **Sensen keeps a voice signature for each person you
+name, only on this Mac**: a list of numbers the speaker model derives from
+their voice, which can't be played back but does identify them. It is never
+uploaded. To forget someone, open the window's **People** section and click
+**Forget**: that deletes their signatures everywhere (names already written in
+transcripts stay).
+
 Meetings live in `~/Library/Application Support/Sensen/meetings/`, one folder
-each. You can keep their audio, or have it deleted 7 or 30 days after the
-transcript is written. Transcripts are always kept.
+each. **Audio is deleted 30 days after it was recorded** (meetings and
+dictation), and never before its transcript exists. Tick **Keep audio** in a
+meeting to keep it, or turn on **Keep my dictation audio**. Transcripts are
+always kept.
 
 **Recording calls may require everyone's consent where you live; California
 and several other US states require it. Tell people.**
@@ -142,8 +162,11 @@ all of it checkable in this repo.
 - **System audio** (macOS 14.2+): captured only while you record a meeting,
   with the red dot showing. Sensen asks for it the first time you start one.
 - **Network:** Sensen makes exactly two kinds of connection, and only these.
-  1. The one-time model download from Hugging Face, made by the
-     [FluidAudio](https://github.com/FluidInference/FluidAudio) dependency.
+  1. The one-time model downloads from Hugging Face, made by the
+     [FluidAudio](https://github.com/FluidInference/FluidAudio) dependency:
+     the speech model, and the speaker models (21 MB) the first time a
+     meeting is transcribed. Both are checked against hashes pinned in this
+     repo before they are loaded.
   2. **Check for Updates…**, only when you pick it from the menu, never
      automatically or in the background. It makes one HTTPS GET to GitHub's
      releases API, compares the newest release with your version, and offers
@@ -153,9 +176,12 @@ all of it checkable in this repo.
 - **Not sandboxed**, because a global event tap can't exist in the sandbox.
   The small, readable network surface above is the compensating control.
 - **Your data** lives in `~/Library/Application Support/Sensen` with
-  owner-only permissions, excluded from Time Machine. Dictation audio is
-  deleted after transcription (immediately, after 1 day or after 7 days, your
-  choice). History is a local JSON file you can open, export or clear.
+  owner-only permissions, excluded from Time Machine. Audio is deleted 30
+  days after recording unless you keep it; transcripts are kept. Voice
+  signatures (`people.json`, and each meeting's `speakers.json`) exist only
+  for people you name, and Forget deletes them. History is a local JSON file
+  you can open, export or clear.
+- **Calendar:** read only, through macOS, only after you turn it on.
 - **The clipboard caveat:** transcripts go on the normal macOS clipboard, so
   Universal Clipboard syncs them to your other Apple devices and clipboard
   managers can read them. That comes with pasting.
@@ -166,8 +192,9 @@ Security reports: see [SECURITY.md](SECURITY.md).
 
 ## Limits, so you're not surprised
 
-- **No speaker names yet.** In a meeting, "Them" is everyone on the other
-  end.
+- **Speakers are told apart on the other side only.** Your mic is "Me";
+  two people sharing one laptop on the call are one voice. Similar voices
+  can be confused, so Sensen asks rather than guesses when it isn't sure.
 - **Use headphones for meetings.** On speakers, your mic hears the other side
   too, and their words show up twice.
 - **Apple Silicon only**, because the model runs on the Neural Engine.

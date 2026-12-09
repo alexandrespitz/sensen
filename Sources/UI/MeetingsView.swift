@@ -161,7 +161,7 @@ struct MeetingDetailView: View {
         }
     }
 
-    /// Phase 7 fills this in with "Who is this?" cards.
+    /// "Who is this?" cards and the voices already known.
     @ViewBuilder private var speakerCards: some View {
         SpeakerCardsView(coordinator: coordinator, meetingID: meeting.id, attendees: meeting.event?.attendees ?? [])
     }

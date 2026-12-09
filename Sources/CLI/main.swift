@@ -15,10 +15,16 @@ import Foundation
 ///   sensen-cli tap-probe             can we create a keyboard tap right now?
 ///   sensen-cli meeting-record <s>    record a meeting (mic + system audio) headless
 ///   sensen-cli meeting-transcribe <dir>  write transcript.json / transcript.md
+///   sensen-cli diarize <wav>...          voices on the "them" channel, and how alike they are
 
 Log.echoToStdout = true
 
 let args = Array(CommandLine.arguments.dropFirst())
+
+// For trying things without touching the real ~/Library/Application Support/Sensen.
+if let dir = ProcessInfo.processInfo.environment["SENSEN_DATA_DIR"], !dir.isEmpty {
+    AppPaths.rootOverride = URL(fileURLWithPath: dir, isDirectory: true)
+}
 let command = args.first ?? "help"
 
 func fail(_ message: String) -> Never {
@@ -463,6 +469,48 @@ case "meeting-transcribe":
         print("\n" + md)
     }
 
+case "speaker-name":
+    // Says who a voice in a meeting is, as the app's "Who is this?" card does.
+    guard args.count > 3 else { fail("usage: sensen-cli speaker-name <meeting-folder> <S1> <name>") }
+    let folder = URL(fileURLWithPath: args[1], isDirectory: true)
+    do {
+        let person = try VoiceLibrary.assign(cluster: args[2], in: folder, to: .newPerson(args[3...].joined(separator: " ")))
+        print("\(args[2]) is \(person.name) (\(person.embeddings.count) voice sample(s))")
+    } catch { fail(error.localizedDescription) }
+
+case "diarize":
+    // Diarizes the "them" channel of one or more stereo meeting WAVs and
+    // prints each voice, then how similar every pair of voices is.
+    let files = args.dropFirst().filter { !$0.hasPrefix("--") }
+    guard !files.isEmpty else { fail("usage: sensen-cli diarize <audio.wav>... [--unverified]") }
+    SpeakerDiarizer.allowUnverified = args.contains("--unverified")
+    let diarizer = SpeakerDiarizer()
+    var voices: [(label: String, embedding: [Float])] = []
+    for path in files {
+        let url = URL(fileURLWithPath: path)
+        let channels: (me: [Float], them: [Float])
+        do { channels = try MeetingTranscriptionQueue.loadChannels(url) } catch { fail("\(path): \(error.localizedDescription)") }
+        let out: SpeakerDiarizer.Output
+        do { out = try await diarizer.diarize(channels.them) } catch { fail(error.localizedDescription) }
+        let time = SpeakerClusters.speakingTime(out.turns)
+        print(String(format: "%@ — %.0fs of audio, %d voice(s), %.1fs", url.lastPathComponent,
+                     Double(channels.them.count) / 16000, out.embeddings.count, out.seconds))
+        for turn in out.turns {
+            print(String(format: "    %7.2f–%7.2f  %@", turn.start, turn.end, turn.cluster))
+        }
+        for id in out.embeddings.keys.sorted() {
+            print(String(format: "    %@: %.1fs of speech", id, time[id] ?? 0))
+            voices.append(("\(url.deletingPathExtension().lastPathComponent):\(id)", out.embeddings[id]!))
+        }
+    }
+    print("\ncosine similarity")
+    for i in voices.indices {
+        for j in voices.indices where j > i {
+            print(String(format: "    %.3f  %@  ~  %@", VoiceMath.cosine(voices[i].embedding, voices[j].embedding),
+                         voices[i].label, voices[j].label))
+        }
+    }
+
 default:
     print("""
         sensen-cli — headless side of Sensen
@@ -475,5 +523,9 @@ default:
           tap-probe                report permissions and whether a tap can be made
           meeting-record <seconds> record mic + system audio, report levels per channel
           meeting-transcribe <dir> transcribe a meeting folder into transcript.json/.md
+          diarize <wav>...         voices on the "them" channel, and how alike they are
+          speaker-name <dir> <S1> <name>   name a voice in a meeting (learns it)
+
+        SENSEN_DATA_DIR=<dir> runs against another data folder.
         """)
 }

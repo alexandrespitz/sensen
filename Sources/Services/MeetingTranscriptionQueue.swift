@@ -24,6 +24,10 @@ final class MeetingTranscriptionQueue {
         var audioSeconds: Double
         var processingSeconds: Double
         var error: String?
+        /// Voices long enough to ask about that nobody recognised.
+        var unknownSpeakers = 0
+        /// Why the "them" channel has no speaker labels, if it has none.
+        var diarizationNote: String?
     }
 
     /// Called on an arbitrary thread after each meeting.
@@ -31,12 +35,14 @@ final class MeetingTranscriptionQueue {
 
     private let worker: TranscriptionWorker
     private let engine: SpeechEngine
+    private let diarizer: SpeakerDiarizer?
     private var continuation: AsyncStream<URL>.Continuation?
     private var consumer: Task<Void, Never>?
 
-    init(worker: TranscriptionWorker, engine: SpeechEngine? = nil) {
+    init(worker: TranscriptionWorker, engine: SpeechEngine? = nil, diarizer: SpeakerDiarizer? = SpeakerDiarizer()) {
         self.worker = worker
         self.engine = engine ?? ParakeetSpeechEngine(worker: worker)
+        self.diarizer = diarizer
         let (stream, continuation) = AsyncStream<URL>.makeStream(bufferingPolicy: .unbounded)
         self.continuation = continuation
         consumer = Task.detached(priority: .utility) { [weak self] in
@@ -75,11 +81,38 @@ final class MeetingTranscriptionQueue {
             outcome.audioSeconds = Double(channels.me.count) / 16000
 
             let me = try await MeetingTranscriber.transcribe(channels.me, channel: .me, engine: engine)
-            let them = try await MeetingTranscriber.transcribe(channels.them, channel: .them, engine: engine)
+            let themTokens = try await MeetingTranscriber.tokens(channels.them, engine: engine)
+
+            // Who said what on the "them" channel. A failure here costs the
+            // labels, never the transcript.
+            var turns: [SpeakerTurn] = []
+            var speakers: MeetingSpeakers?
+            if let diarizer, !themTokens.isEmpty {
+                do {
+                    await worker.waitForDictationIdle()
+                    let found = try await diarizer.diarize(channels.them)
+                    turns = found.turns
+                    speakers = MeetingSpeakers.make(
+                        turns: found.turns, embeddings: found.embeddings, people: PeopleStore.load())
+                    Log.info(String(
+                        format: "Diarized %@: %d voice(s) in %.1fs", folder.lastPathComponent,
+                        speakers?.clusters.count ?? 0, found.seconds))
+                } catch {
+                    outcome.diarizationNote = error.localizedDescription
+                    Log.error("Diarization failed for \(folder.lastPathComponent): \(error.localizedDescription)")
+                }
+            }
+            var them = SegmentBuilder.segments(from: themTokens, channel: .them, turns: turns)
+            if let speakers {
+                let names = speakers.names
+                for i in them.indices { if let c = them[i].cluster, let n = names[c] { them[i].speaker = n } }
+                try MeetingStore.writeSpeakers(speakers, in: folder)
+                outcome.unknownSpeakers = speakers.unknown.count
+            }
             let segments = SegmentBuilder.merge(me, them)
 
             let file = MeetingTranscriptFile(model: engine.model, transcribedAt: Date(), segments: segments)
-            try MeetingStore.writeTranscript(file, title: Self.title(for: folder), in: folder)
+            try MeetingStore.writeTranscript(file, title: MeetingStore.title(for: folder), in: folder)
             MeetingStore.setTranscriptStatus(.done, in: folder)
             outcome.segments = segments.count
         } catch {
@@ -106,15 +139,6 @@ final class MeetingTranscriptionQueue {
             case .audio(let why): return "The meeting audio could not be read: \(why)"
             }
         }
-    }
-
-    static func title(for folder: URL) -> String {
-        guard let meta = MeetingStore.readMeta(in: folder) else { return "Meeting \(folder.lastPathComponent)" }
-        if let title = meta.event?.title, !title.isEmpty { return title }
-        let f = DateFormatter()
-        f.dateStyle = .long
-        f.timeStyle = .short
-        return "Meeting — \(f.string(from: meta.start))"
     }
 
     /// The stereo WAV as two 16 kHz float channels. Trusts the file size, not

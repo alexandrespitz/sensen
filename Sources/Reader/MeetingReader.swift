@@ -81,9 +81,10 @@ struct MeetingReader {
         var channel: String
         var speaker: String?
         var text: String
+        var cluster: String?
 
         enum CodingKeys: String, CodingKey {
-            case start = "start_s", end = "end_s", channel, speaker, text
+            case start = "start_s", end = "end_s", channel, speaker, text, cluster
         }
     }
 
@@ -280,6 +281,7 @@ struct MeetingReader {
     /// The speaker's name when the transcript has one, else Me / Them.
     static func label(_ segment: Segment) -> String {
         if let name = segment.speaker, !name.isEmpty { return name }
+        if let cluster = segment.cluster, let n = Int(cluster.dropFirst()) { return "Speaker \(n)" }
         return label(segment.channel)
     }
 

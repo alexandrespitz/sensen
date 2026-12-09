@@ -210,12 +210,14 @@ final class MeetingTranscriptTests: XCTestCase {
             entry("old-untranscribed", daysAgo: 40, status: nil),
             entry("new-done", daysAgo: 2, status: .done),
             entry("ancient-done", daysAgo: 40, status: .done),
+            entry("ancient-failed", daysAgo: 40, status: .failed),
+            entry("day-29-done", daysAgo: 29.9, status: .done),
         ]
-        XCTAssertEqual(MeetingStore.audioDueForDeletion(all, retention: .keep, now: now), [])
-        XCTAssertEqual(MeetingStore.audioDueForDeletion(all, retention: .sevenDays, now: now).map(\.lastPathComponent),
-                       ["old-done", "ancient-done"])
-        XCTAssertEqual(MeetingStore.audioDueForDeletion(all, retention: .thirtyDays, now: now).map(\.lastPathComponent),
-                       ["ancient-done"])
+        // 30 days, and only once the transcript exists.
+        XCTAssertEqual(MeetingStore.audioDueForDeletion(all, now: now).map(\.lastPathComponent), ["ancient-done"])
+        var pinned = all
+        pinned[4].meta.keepAudio = true
+        XCTAssertEqual(MeetingStore.audioDueForDeletion(pinned, now: now), [])
     }
 
     // MARK: - Silent channel

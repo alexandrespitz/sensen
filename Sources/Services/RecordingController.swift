@@ -631,19 +631,14 @@ final class RecordingController {
     // MARK: - Retention
 
     private func applyRetention(to job: RecordingJob, in directory: URL) {
-        switch Prefs.retention {
-        case .immediate:
-            JobStore.remove(job, in: directory)
-        case .oneDay, .sevenDays:
-            if directory != AppPaths.done {
-                // The retention clock starts NOW, not at the recording's
-                // start: a recovered three-day-old dictation must still get
-                // its full keep window, not be collected minutes later.
-                var kept = job
-                kept.retainedAt = Date()
-                JobStore.save(kept, in: directory)
-                JobStore.move(kept, from: directory, to: AppPaths.done)
-            }
+        if directory != AppPaths.done {
+            // The retention clock starts NOW, not at the recording's
+            // start: a recovered three-day-old dictation must still get
+            // its full keep window, not be collected minutes later.
+            var kept = job
+            kept.retainedAt = Date()
+            JobStore.save(kept, in: directory)
+            JobStore.move(kept, from: directory, to: AppPaths.done)
         }
     }
 
@@ -651,13 +646,9 @@ final class RecordingController {
     func collectGarbage() {
         queue.async {
             let fm = FileManager.default
-            guard let window = Prefs.retention.seconds else {
-                for job in JobStore.loadAll(in: AppPaths.done) {
-                    JobStore.remove(job, in: AppPaths.done)
-                }
-                return
-            }
-            let cutoff = Date().addingTimeInterval(-window)
+            // Only done/ is swept: audio there already has its transcript.
+            guard !Prefs.keepDictationAudio else { return }
+            let cutoff = Date().addingTimeInterval(-AudioRetention.seconds)
             var removed = 0
             for job in JobStore.loadAll(in: AppPaths.done)
             where job.retentionReference < cutoff {

@@ -432,36 +432,22 @@ struct GeneralTab: View {
 
             Divider()
 
-            Picker(selection: $coordinator.retention) {
-                ForEach(AudioRetention.allCases) { option in
-                    Text(option.label).tag(option)
-                }
-            } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Audio is deleted after \(AudioRetention.days) days")
+                Text("Transcripts are always kept, and audio is never deleted before its transcript exists. "
+                    + "To keep a meeting's audio, tick \u{201C}Keep audio\u{201D} in that meeting. Nothing is ever uploaded.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Toggle(isOn: $coordinator.keepDictationAudio) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Keep the audio")
-                    Text("Recordings are only kept so a crash cannot lose them. They are never uploaded.")
+                    Text("Keep my dictation audio")
+                    Text("Off: dictation recordings follow the \(AudioRetention.days)-day rule.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
-            }
-            .pickerStyle(.menu)
-
-            if coordinator.meetingsSupported {
-                Divider()
-
-                Picker(selection: $coordinator.meetingAudioRetention) {
-                    ForEach(MeetingAudioRetention.allCases) { option in
-                        Text(option.label).tag(option)
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Meeting audio")
-                        Text("Transcripts are always kept. Audio is only removed once its transcript exists.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .pickerStyle(.menu)
             }
 
             HStack {

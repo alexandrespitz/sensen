@@ -189,9 +189,8 @@ enum MeetingStore {
     /// The meetings whose audio is due for deletion. Only transcribed meetings
     /// qualify: audio is never removed before its transcript exists.
     static func audioDueForDeletion(
-        _ metas: [(folder: URL, meta: Meta)], retention: MeetingAudioRetention, now: Date
+        _ metas: [(folder: URL, meta: Meta)], now: Date, days: Int = AudioRetention.days
     ) -> [URL] {
-        guard let days = retention.days else { return [] }
         let cutoff = now.addingTimeInterval(-Double(days) * 86_400)
         return metas.compactMap { entry in
             let ended = entry.meta.end ?? entry.meta.start
@@ -202,12 +201,13 @@ enum MeetingStore {
         }
     }
 
-    /// Applies the retention setting. Returns how many recordings were removed.
+    /// Deletes the audio of transcribed meetings older than 30 days, unless
+    /// pinned. Returns how many recordings were removed.
     @discardableResult
-    static func pruneAudio(retention: MeetingAudioRetention, now: Date = Date()) -> Int {
+    static func pruneAudio(now: Date = Date()) -> Int {
         let metas = finishedMeetings().compactMap { folder in readMeta(in: folder).map { (folder, $0) } }
         var removed = 0
-        for folder in audioDueForDeletion(metas, retention: retention, now: now) {
+        for folder in audioDueForDeletion(metas, now: now) {
             let audio = folder.appendingPathComponent(audioFileName)
             guard (try? FileManager.default.removeItem(at: audio)) != nil
                 || !FileManager.default.fileExists(atPath: audio.path),
@@ -217,8 +217,19 @@ enum MeetingStore {
             try? writeMeta(meta, in: folder)
             removed += 1
         }
-        if removed > 0 { Log.info("Removed audio of \(removed) transcribed meeting(s) (\(retention.rawValue))") }
+        if removed > 0 { Log.info("Removed audio of \(removed) transcribed meeting(s) past \(AudioRetention.days) days") }
         return removed
+    }
+
+    /// Pins every meeting that still has its audio. Used once, by the
+    /// retention migration.
+    static func pinAllAudio() -> Int {
+        var pinned = 0
+        for folder in finishedMeetings() {
+            guard let meta = readMeta(in: folder), meta.audioDeleted != true, meta.keepAudio != true else { continue }
+            if setKeepAudio(true, in: folder) { pinned += 1 }
+        }
+        return pinned
     }
 
     // MARK: - Recovery
@@ -342,30 +353,5 @@ enum MeetingStore {
                 codingPath: decoder.codingPath, debugDescription: "not an ISO 8601 date: \(text)"))
         }
         return d
-    }
-}
-
-/// How long meeting audio is kept once its transcript exists.
-enum MeetingAudioRetention: String, CaseIterable, Identifiable {
-    case keep
-    case sevenDays
-    case thirtyDays
-
-    var id: String { rawValue }
-
-    var days: Int? {
-        switch self {
-        case .keep: return nil
-        case .sevenDays: return 7
-        case .thirtyDays: return 30
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .keep: return "Keep meeting audio"
-        case .sevenDays: return "Delete after 7 days"
-        case .thirtyDays: return "Delete after 30 days"
-        }
     }
 }

@@ -112,8 +112,10 @@ struct MCPServer {
             "name": "get_transcript",
             "title": "Get a meeting transcript",
             "description": "Returns one meeting's transcript. Markdown has one line per segment like "
-                + "\"[00:03:12] Me: …\" (Me is the Mac's user, Them is everyone else on the call). "
-                + "JSON is transcript.json: segments with start_s, end_s, channel, speaker and text.",
+                + "\"[00:03:12] Me: …\". Me is the Mac's user. Other people are labelled by name when "
+                + "the user has named their voice, else \"Speaker 2\" and so on, else Them. "
+                + "JSON is transcript.json: segments with start_s, end_s, channel, speaker (name or null), "
+                + "cluster and text.",
             "inputSchema": [
                 "type": "object",
                 "properties": [
