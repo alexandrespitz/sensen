@@ -1,16 +1,22 @@
 # Sensen roadmap
 
-## Before sharing Sensen with other people
+## Before sharing Sensen with friends
 
 - **Join the Apple Developer Program ($99 a year).** Decided 2026-12-09:
   wait until Sensen is in a good place and ready to share, then pay. That
   unlocks:
   - Developer ID signing and notarization, so macOS no longer warns that
     Sensen is from an unidentified developer.
-  - The data-protection Keychain (needs a Team ID). The Google sign-in
-    then survives updates without asking for the Mac password. Until
-    then, each new version asks once ("Always Allow"), which is the
-    accepted trade-off.
-  - Moving the Google OAuth consent screen out of "Testing", where
-    refresh tokens expire after 7 days and only listed test users can
-    sign in. That also needs Google's verification of the app.
+  - The data-protection Keychain (needs a Team ID), so the Google sign-in
+    survives updates without asking for the Mac password. Until then each
+    new version asks once ("Always Allow"), which is the accepted
+    trade-off.
+- **Google verification.** The OAuth consent screen is already "In
+  production" but unverified: anyone can sign in, but Google shows an
+  "unverified app" warning and caps it at 100 users. Verification removes
+  both, and needs the privacy policy and homepage live on sensen.app.
+- **Privacy policy on sensen.app**, for Google's verification and for
+  people deciding whether to trust Sensen.
+- **GridCARE's OK** before sharing.
+- **Rename the GitHub repository to `sensen`.**
+- **Download button → the direct DMG** for the first non-beta release.
