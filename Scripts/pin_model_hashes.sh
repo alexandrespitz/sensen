@@ -23,12 +23,12 @@ OUT="Sources/Core/ModelIntegrity.swift"
 }
 
 echo "==> Hashing $MODEL_DIR"
-FILES=$(cd "$MODEL_DIR" && find . -type f -not -path "*/analytics/*" | sed 's|^\./||' | sort)
+FILES=$(cd "$MODEL_DIR" && find . -type f -not -path "*/analytics/*" -not -path "./config.json" | sed 's|^\./||' | sort)
 COUNT=$(echo "$FILES" | wc -l | tr -d ' ')
 # The sum of the actual file bytes — that is the download, and MB here means
 # decimal megabytes, which is what Finder and browsers show. (`du -h` would
 # report MiB and read ~4% smaller.)
-BYTES=$(cd "$MODEL_DIR" && find . -type f -not -path "*/analytics/*" -exec stat -f%z {} + \
+BYTES=$(cd "$MODEL_DIR" && find . -type f -not -path "*/analytics/*" -not -path "./config.json" -exec stat -f%z {} + \
   | awk '{s+=$1} END {print s}')
 MB=$(( BYTES / 1000000 ))
 echo "    $COUNT files, ${MB} MB"
@@ -47,7 +47,10 @@ import Foundation
 // Sensen refuses to load weights it was not built and tested against.
 //
 // `analytics/` is deliberately unpinned — Core ML writes its own bookkeeping
-// there; it is not model content.
+// there; it is not model content. So is the root `config.json`: FluidAudio
+// fetches every root .json but never reads this one (it describes the
+// encoder variants in the repository), and upstream rewrote it on 2026-08-19
+// without touching any weights, which made fresh downloads fail the check.
 enum ModelIntegrity {
 
 HEADER

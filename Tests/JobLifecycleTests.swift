@@ -189,6 +189,16 @@ final class JobLifecycleTests: XCTestCase {
 
     // MARK: - Model integrity
 
+    func testModelPinsCoverWeightsAndVocabButNotUpstreamMetadata() {
+        let pinned = Set(ModelIntegrity.expected.keys)
+        for part in ["Decoder", "Encoder", "JointDecisionv3", "Preprocessor"] {
+            XCTAssertTrue(pinned.contains("\(part).mlmodelc/weights/weight.bin"), part)
+            XCTAssertTrue(pinned.contains("\(part).mlmodelc/model.mil"), part)
+        }
+        XCTAssertTrue(pinned.contains("parakeet_v3_vocab.json"))
+        XCTAssertFalse(pinned.contains("config.json"), "unused upstream metadata that changes on its own")
+    }
+
     func testModelIntegrityDetectsTamperingAndAbsence() throws {
         let model = directory.appendingPathComponent("model", isDirectory: true)
         let inner = model.appendingPathComponent("Decoder.mlmodelc", isDirectory: true)

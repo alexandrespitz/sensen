@@ -10,7 +10,10 @@ import Foundation
 // Sensen refuses to load weights it was not built and tested against.
 //
 // `analytics/` is deliberately unpinned — Core ML writes its own bookkeeping
-// there; it is not model content.
+// there; it is not model content. So is the root `config.json`: FluidAudio
+// fetches every root .json but never reads this one (it describes the
+// encoder variants in the repository), and upstream rewrote it on 2026-08-19
+// without touching any weights, which made fresh downloads fail the check.
 enum ModelIntegrity {
 
     /// Where the pinned files came from.
@@ -37,7 +40,6 @@ enum ModelIntegrity {
         "Preprocessor.mlmodelc/metadata.json": "2a98699e22d279dd37fa1d238aeb1c6db1df0d6fad687775324157689d8f3acf",
         "Preprocessor.mlmodelc/model.mil": "4b8518a956450fec57f06c2a21bdffc26973f7f1fa6842fb38fe917f896b6b93",
         "Preprocessor.mlmodelc/weights/weight.bin": "129b76e3aeafa8afa3ea76d995b964b145fe83700d579f6ff42c4c38fa0968ea",
-        "config.json": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "parakeet_v3_vocab.json": "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735",
         "parakeet_vocab.json": "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735",
     ]
