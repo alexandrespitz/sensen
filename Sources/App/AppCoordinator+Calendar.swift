@@ -201,6 +201,10 @@ extension AppCoordinator {
     private func otherAppStartedMic(_ bundleID: String?) {
         // Never during dictation, Gaze Mode or a meeting already recording.
         guard offerToRecordCalls, !isInMeeting, !meetingBusy, !isRecording, !gazeMode else { return }
+        guard CallApps.shouldOffer(bundleID: bundleID, calendarEventIsOn: attachableEvent != nil) else {
+            Log.info("Mic in use by \(bundleID ?? "another app"); not a call app, no offer")
+            return
+        }
         let app = bundleID
             .flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
             .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
