@@ -1,0 +1,11 @@
+// Copy to Config/Google.xcconfig (git ignores it) and fill in the OAuth client
+// you created in Google Cloud Console: APIs & Services → Credentials →
+// Create credentials → OAuth client ID → Application type "Desktop app".
+// Enable the Google Calendar API in the same project.
+//
+// For installed apps Google does not treat the secret as confidential (it ends
+// up inside the app), but it still stays out of git.
+//
+// xcconfig reads "//" as a comment, so nothing here may contain one.
+GOOGLE_OAUTH_CLIENT_ID = 1234567890-abcdefg.apps.googleusercontent.com
+GOOGLE_OAUTH_CLIENT_SECRET = GOCSPX-replace-me

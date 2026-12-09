@@ -70,6 +70,15 @@ final class AppCoordinator: ObservableObject {
     let notifier = MeetingNotifier()
     var micMonitor: AnyObject?
     var calendarTimer: Timer?
+    /// Google Calendar, signed in from Settings (Sources/Calendar).
+    let google = GoogleAccounts()
+    var googleTimer: Timer?
+    var googleEvents: [CalendarEvent] = []
+    @Published var googleAccounts: [GoogleAccount] = []
+    /// Account email → why its events couldn't be read.
+    @Published var googleProblems: [String: String] = [:]
+    @Published var googleSigningIn = false
+    @Published var googleError: String?
     /// Meeting window navigation, so a notification can open a meeting.
     @Published var selectedMeetingID: String?
     @Published var windowSection: WindowSection = .meetings

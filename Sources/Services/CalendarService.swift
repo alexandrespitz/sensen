@@ -81,7 +81,8 @@ final class CalendarService {
             start: e.startDate, end: e.endDate, isAllDay: e.isAllDay,
             calendarID: e.calendar?.calendarIdentifier ?? "", calendarTitle: e.calendar?.title ?? "",
             organizer: e.organizer.map(person), attendees: attendees, declined: declined,
-            url: e.url, location: e.location, notes: e.notes)
+            url: e.url, location: e.location, notes: e.notes,
+            iCalUID: e.calendarItemExternalIdentifier.flatMap { $0.isEmpty ? nil : $0 }, source: "mac")
     }
 
     /// EKParticipant only exposes an email as a mailto: URL.

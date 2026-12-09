@@ -64,8 +64,8 @@ struct MenuBarView: View {
     /// The next or current calendar event, with Join & Record. Before the
     /// calendar is connected, one row that asks for access when clicked.
     @ViewBuilder private var calendarRow: some View {
-        if !coordinator.useCalendar || coordinator.calendarAccess != .granted {
-            Button("Show My Next Meeting…") { coordinator.enableCalendar() }
+        if !coordinator.hasCalendarSource {
+            Button("Connect a Calendar…") { coordinator.showCalendarSettings() }
         } else if let event = coordinator.upcomingEvent {
             Text("\(event.title) · \(Self.when(event))")
             Button(event.link == nil ? "Record This Meeting" : "Join & Record") {

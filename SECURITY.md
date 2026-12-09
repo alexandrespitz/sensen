@@ -15,17 +15,28 @@ plainly, and the code that backs every claim is short enough to read.
 | Keyboard event tap | Matches your dictation key; every other event passes through untouched. Required for a global hotkey | `Sources/Services/EventTapService.swift` |
 | Accessibility (paste / insert) | Synthesizes ⌘V, or inserts text into the box you aimed at in Gaze Mode | `Sources/Services/DeliveryService.swift`, `GazeTargetService.swift` |
 
-**Network:** exactly two kinds of connection, and nothing else.
+**Network:** exactly three kinds of connection, and nothing else.
 
-1. The one-time model download (about 480 MB) from Hugging Face, performed by
-   the [FluidAudio](https://github.com/FluidInference/FluidAudio) dependency
-   (pinned to an immutable commit).
+1. The one-time model downloads from Hugging Face (the speech model, about
+   480 MB, and the 21 MB speaker models), performed by the
+   [FluidAudio](https://github.com/FluidInference/FluidAudio) dependency
+   (pinned to an immutable commit) and checked against pinned hashes.
 2. **Check for Updates…**, only when the user picks it from the menu, never
    automatically or in the background: one HTTPS GET to
    `api.github.com/repos/<slug>/releases`, then at most an offer to open the
    release page in the browser. It never downloads or installs anything. It
    uses an ephemeral session (no cookies, no cache) and a generic
    `Sensen/<version>` user agent. Code: `Sources/Services/UpdateChecker.swift`.
+3. **Google Calendar**, only for accounts the user signs in. OAuth 2.0 for
+   installed apps: the system browser, a one-shot listener on 127.0.0.1, PKCE
+   (S256), read-only scopes (`calendar.calendarlist.readonly`,
+   `calendar.events.readonly`, `openid email`). Then GETs to the Calendar API
+   every five minutes, and a revoke on Remove. Only `accounts.google.com`,
+   `oauth2.googleapis.com` and `www.googleapis.com`, enforced in code.
+   Refresh tokens are in the login Keychain, never in files or logs. All of it
+   is in `Sources/Calendar`; `Tests/CalendarIsolationTests.swift` fails if
+   audio, transcription, speaker or meeting code ever references that module
+   or `URLSession`.
 
 The bundled `sensen` reader (`Contents/Helpers/sensen`, the MCP server for AI
 tools) has no network code at all; a test scans its sources to keep it that
@@ -60,8 +71,8 @@ folders, and run `defaults delete com.alexspitz.sensen`.
 **Deliberate non-goals and honest weaknesses**
 
 - **Not sandboxed.** A global event tap cannot exist inside the App Sandbox.
-  The compensating control is the absence of network code and the smallness
-  of the codebase.
+  The compensating control is how little network code there is, and the
+  smallness of the codebase.
 - **Not notarized.** Releases are signed with a project-local certificate,
   not an Apple Developer ID. macOS will warn on first launch. Verify the
   SHA-256 checksum published with each release, or build from source.

@@ -484,9 +484,23 @@ struct GeneralTab: View {
             title: "Calendar & calls",
             subtitle: "Name recordings after your calendar events and offer Join & Record for the next one."
         ) {
-            Toggle("Use my calendar", isOn: Binding(
+            googleSection
+
+            Divider()
+
+            Toggle(isOn: Binding(
                 get: { coordinator.useCalendar },
-                set: { on in on ? coordinator.enableCalendar() : (coordinator.useCalendar = false) }))
+                set: { on in on ? coordinator.enableCalendar() : (coordinator.useCalendar = false) })
+            ) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Also use calendars on this Mac")
+                    Text("The accounts in System Settings → Internet Accounts, read through macOS. "
+                         + "Events in both places are shown once.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
 
             if coordinator.useCalendar {
                 switch coordinator.calendarAccess {
@@ -523,6 +537,62 @@ struct GeneralTab: View {
                          + "Record button. It never starts recording on its own.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var googleSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Google Calendar").font(.system(size: 12, weight: .medium))
+            if !coordinator.googleConfigured {
+                Text("Google sign-in isn't configured in this build.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            } else {
+                Text("Read-only. Sensen signs in from this Mac straight to Google, with no Sensen server in "
+                     + "between, and only reads your calendar list and events. Audio, transcripts and voices "
+                     + "never go to Google.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                ForEach(coordinator.googleAccounts) { account in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Image(systemName: "person.crop.circle").foregroundStyle(.secondary)
+                            Text(account.email).font(.system(size: 12, weight: .medium))
+                            Spacer()
+                            Button("Remove") { coordinator.removeGoogleAccount(account.subject) }
+                                .controlSize(.small)
+                                .help("Signs out: revokes Sensen's access at Google and deletes the sign-in from the Keychain.")
+                        }
+                        if let problem = coordinator.googleProblems[account.email] {
+                            Text(problem).font(.system(size: 11)).foregroundStyle(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        ForEach(account.calendars) { calendar in
+                            Toggle(calendar.title + (calendar.primary ? " (main)" : ""), isOn: Binding(
+                                get: { calendar.enabled },
+                                set: { coordinator.setGoogleCalendar(calendar.id, enabled: $0, account: account.subject) }))
+                                .toggleStyle(.checkbox)
+                                .padding(.leading, 22)
+                        }
+                    }
+                }
+
+                HStack {
+                    if coordinator.googleSigningIn {
+                        ProgressView().controlSize(.small)
+                        Text("Finish signing in in your browser…").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Button("Cancel") { coordinator.cancelGoogleSignIn() }.controlSize(.small)
+                    } else {
+                        Button(coordinator.googleAccounts.isEmpty ? "Sign In with Google…" : "Add Another Google Account…") {
+                            coordinator.addGoogleAccount()
+                        }
+                    }
+                }
+                if let error = coordinator.googleError {
+                    Text(error).font(.system(size: 11)).foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

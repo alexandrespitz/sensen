@@ -1,0 +1,10 @@
+// Committed. Build settings shared by every configuration of the app.
+//
+// Google sign-in needs an OAuth client of type "Desktop app" from your own
+// Google Cloud project. Put its ID (and secret) in Config/Google.xcconfig,
+// which git ignores; copy Config/Google.xcconfig.example to start. Without
+// it the app builds fine and Settings says Google sign-in isn't configured.
+GOOGLE_OAUTH_CLIENT_ID =
+GOOGLE_OAUTH_CLIENT_SECRET =
+
+#include? "Google.xcconfig"

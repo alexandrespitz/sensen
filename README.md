@@ -100,12 +100,36 @@ The first time, macOS asks to let Sensen record system audio. If the other
 side stays silent for the first minute, Sensen tells you where to allow it:
 System Settings → Privacy & Security → Screen & System Audio Recording.
 
-With **Use my calendar** on (Settings), the menu shows your next meeting with
-a **Join & Record** button that opens its Zoom, Meet, Teams or Webex link and
-starts recording, and the recording takes the event's title and attendees.
-Sensen reads the calendars macOS already has (add Google in System Settings →
-Internet Accounts); it never changes them. When another app starts using the
-mic, Sensen offers to record with a notification. It never starts on its own.
+Connect a calendar in Settings and the menu shows your next meeting with a
+**Join & Record** button that opens its Zoom, Meet, Teams or Webex link and
+starts recording; the recording takes the event's title and attendees. When
+another app starts using the mic, Sensen offers to record with a
+notification. It never starts on its own.
+
+**Google Calendar.** Click **Sign In with Google…** and sign in in your
+browser; repeat for each Google account (personal, work…). Each account lists
+its calendars, sub-calendars included, with a checkbox each. What this sends,
+and to whom:
+
+- Sensen talks to Google directly from your Mac. There is no Sensen server.
+- It asks for read-only access to your calendar list and events, plus your
+  email address to label the account. It can't change or create events.
+- It exchanges the sign-in for a token at `oauth2.googleapis.com`, then reads
+  today's and the next two days' events from `www.googleapis.com` every five
+  minutes. Nothing else is requested and nothing about you is sent beyond the
+  token.
+- **Audio, transcripts, voices and people never go to Google** (or anywhere).
+  The code that handles them can't reach the network: a test fails the build
+  if it ever references the Google code or `URLSession`.
+- The token is kept in your login Keychain, readable only by Sensen. It is
+  never written to a file or a log.
+- To disconnect, click **Remove** next to the account: Sensen revokes its
+  access at Google and deletes the token. You can also revoke it from
+  [your Google account](https://myaccount.google.com/connections).
+
+**Calendars on this Mac** (the accounts in System Settings → Internet
+Accounts) can be added too, off by default. An event in both places shows
+once.
 
 **Who said what.** Sensen tells the voices on the other end apart, on this
 Mac, and labels them Speaker 1, Speaker 2… The first time it hears a voice it
@@ -161,7 +185,7 @@ all of it checkable in this repo.
   continuously in Gaze Mode, which is opt-in and shows an eye in the menu bar.
 - **System audio** (macOS 14.2+): captured only while you record a meeting,
   with the red dot showing. Sensen asks for it the first time you start one.
-- **Network:** Sensen makes exactly two kinds of connection, and only these.
+- **Network:** Sensen makes exactly three kinds of connection, and only these.
   1. The one-time model downloads from Hugging Face, made by the
      [FluidAudio](https://github.com/FluidInference/FluidAudio) dependency:
      the speech model, and the speaker models (21 MB) the first time a
@@ -173,6 +197,11 @@ all of it checkable in this repo.
      to open the release page in your browser. It never downloads or
      installs anything, and it sends no identifiers (no cookies, a generic
      `Sensen/<version>` user agent).
+  3. **Google Calendar**, only for accounts you sign in: the sign-in, then
+     read-only calendar requests every five minutes to Google's own servers,
+     as described under Meetings. All of it is in
+     [Sources/Calendar](Sources/Calendar), which a test keeps apart from the
+     audio and meeting code.
 - **Not sandboxed**, because a global event tap can't exist in the sandbox.
   The small, readable network surface above is the compensating control.
 - **Your data** lives in `~/Library/Application Support/Sensen` with
@@ -181,7 +210,8 @@ all of it checkable in this repo.
   signatures (`people.json`, and each meeting's `speakers.json`) exist only
   for people you name, and Forget deletes them. History is a local JSON file
   you can open, export or clear.
-- **Calendar:** read only, through macOS, only after you turn it on.
+- **Calendar:** read only. Google through its read-only API, this Mac's
+  calendars through macOS, each only after you connect it.
 - **The clipboard caveat:** transcripts go on the normal macOS clipboard, so
   Universal Clipboard syncs them to your other Apple devices and clipboard
   managers can read them. That comes with pasting.
@@ -211,6 +241,14 @@ identifiers in `project.yml` and `BUNDLE_ID` in `Scripts/build.sh`, run
 `make cert` to mint your own signing identity, then
 `make build && make test && make selftest`.
 
+Google sign-in needs your own OAuth client: in Google Cloud Console, enable
+the Google Calendar API, configure the consent screen with the
+`calendar.calendarlist.readonly` and `calendar.events.readonly` scopes, and
+create an OAuth client ID of type **Desktop app**. Copy
+`Config/Google.xcconfig.example` to `Config/Google.xcconfig` (git ignores it)
+and put the ID and secret there. Without it, everything else works and
+Settings says Google sign-in isn't configured.
+
 ```
 Sources/Core        pure logic: hotkeys, WAV writer + recovery, job lifecycle,
                     meeting mixer and transcript format, learning, history
@@ -218,6 +256,7 @@ Sources/Services    one macOS subsystem each: event tap, recorder, system-audio
                     tap, transcription queues, delivery, gaze, permissions
 Sources/App, UI     the coordinator, menu bar, pill, dashboard, onboarding
 Sources/Reader      the read-only `sensen` reader and MCP server
+Sources/Calendar    Google Calendar sign-in and reads: the only code that talks to Google
 Sources/CLI         sensen-cli: headless testing and fault injection
 Tests               unit tests, including the crash-boundary and privacy invariants
 ```

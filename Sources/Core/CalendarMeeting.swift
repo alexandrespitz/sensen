@@ -54,8 +54,16 @@ struct CalendarEvent: Equatable, Identifiable {
     var url: URL?
     var location: String?
     var notes: String?
+    /// The call link the calendar itself provides (Google's conferenceData),
+    /// trusted ahead of anything parsed from the text.
+    var conferenceURL: URL? = nil
+    /// The iCalendar UID, the same in every app that shows this event: how an
+    /// event seen through both Google and this Mac's calendars is recognised.
+    var iCalUID: String? = nil
+    /// Where it came from: "google:<email>" or "mac".
+    var source: String = "mac"
 
-    var link: URL? { MeetingLink.find(url: url, location: location, notes: notes) }
+    var link: URL? { conferenceURL ?? MeetingLink.find(url: url, location: location, notes: notes) }
 
     var meetingEvent: MeetingEvent {
         MeetingEvent(
@@ -143,5 +151,44 @@ enum EventPicker {
         let offset = e.start.timeIntervalSince(now)
         let inWindow = offset >= -lookBehind && offset <= lookAhead
         return [inWindow ? 0 : 1, abs(offset), e.link == nil ? 1 : 0, e.end.timeIntervalSince1970]
+    }
+}
+
+/// Events from several sources (Google accounts, this Mac's calendars) as one
+/// list: an event that shows up twice, because two accounts are invited or
+/// Google is also added to the Mac, is kept once.
+enum CalendarMerge {
+
+    static func merge(_ lists: [[CalendarEvent]]) -> [CalendarEvent] {
+        var byKey: [String: CalendarEvent] = [:]
+        var order: [String] = []
+        for event in lists.flatMap({ $0 }) {
+            let key = dedupKey(event)
+            if let existing = byKey[key] {
+                byKey[key] = preferred(existing, event)
+            } else {
+                byKey[key] = event
+                order.append(key)
+            }
+        }
+        return order.compactMap { byKey[$0] }.sorted { $0.start < $1.start }
+    }
+
+    /// The iCalUID plus the start time: a recurring series shares one UID
+    /// across all its occurrences.
+    static func dedupKey(_ event: CalendarEvent) -> String {
+        guard let uid = event.iCalUID?.lowercased(), !uid.isEmpty else { return "id:\(event.source):\(event.id)" }
+        return "uid:\(uid)@\(Int(event.start.timeIntervalSince1970))"
+    }
+
+    /// Google's copy carries the call link and attendee answers; between two
+    /// copies, keep the one that knows more, and a decline anywhere wins.
+    private static func preferred(_ a: CalendarEvent, _ b: CalendarEvent) -> CalendarEvent {
+        func score(_ e: CalendarEvent) -> Int {
+            (e.conferenceURL != nil ? 4 : 0) + (e.source.hasPrefix("google:") ? 2 : 0) + (e.attendees.isEmpty ? 0 : 1)
+        }
+        var winner = score(b) > score(a) ? b : a
+        winner.declined = a.declined || b.declined
+        return winner
     }
 }

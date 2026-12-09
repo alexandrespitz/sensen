@@ -29,9 +29,16 @@ extension AppCoordinator {
         notifier.onOpenMeeting = { [weak self] id in self?.openMeeting(id) }
         calendarService.onChange = { [weak self] in self?.refreshCalendar() }
         calendarAccess = calendarService.access
-        if useCalendar && calendarAccess == .granted { refreshCalendar() }
+        googleAccounts = google.accounts
+        refreshCalendar()
+        refreshGoogle()
+        // The menu re-picks the next event every minute from what it has;
+        // Google is asked again every five.
         calendarTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshCalendar() }
+        }
+        googleTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshGoogle() }
         }
         updateMicMonitor()
     }
@@ -52,23 +59,93 @@ extension AppCoordinator {
     }
 
     func disableCalendar() {
-        upcomingEvent = nil
+        refreshCalendar()
     }
+
+    /// Settings, where calendars are connected.
+    func showCalendarSettings() {
+        windowSection = .settings
+        DashboardWindowController.shared.show()
+    }
+
+    /// Any calendar source on: a Google account, or this Mac's calendars.
+    var hasCalendarSource: Bool { !googleAccounts.isEmpty || (useCalendar && calendarAccess == .granted) }
 
     func refreshCalendar() {
         calendarAccess = calendarService.access
-        guard useCalendar, calendarAccess == .granted else {
+        let now = Date()
+        var mac: [CalendarEvent] = []
+        if useCalendar, calendarAccess == .granted {
+            calendars = calendarService.calendars()
+            mac = calendarService.events(
+                from: now.addingTimeInterval(-12 * 3600), to: now.addingTimeInterval(EventPicker.lookAhead + 60),
+                excluding: excludedCalendarIDs)
+        } else {
             calendars = []
-            upcomingEvent = nil
+        }
+        let events = CalendarMerge.merge([googleEvents, mac])
+        upcomingEvent = hasCalendarSource ? EventPicker.pick(events, now: now) : nil
+    }
+
+    // MARK: - Google
+
+    /// Reads today and the next two days from every signed-in account.
+    func refreshGoogle() {
+        guard !google.accounts.isEmpty else {
+            googleEvents = []
+            googleProblems = [:]
+            refreshCalendar()
             return
         }
-        calendars = calendarService.calendars()
-        let now = Date()
-        let events = calendarService.events(
-            from: now.addingTimeInterval(-12 * 3600), to: now.addingTimeInterval(EventPicker.lookAhead + 60),
-            excluding: excludedCalendarIDs)
-        upcomingEvent = EventPicker.pick(events, now: now)
+        Task { @MainActor in
+            let start = Calendar.current.startOfDay(for: Date())
+            let result = await google.events(from: start, to: start.addingTimeInterval(3 * 86_400))
+            googleEvents = result.events
+            googleProblems = result.problems
+            googleAccounts = google.accounts
+            refreshCalendar()
+        }
     }
+
+    func addGoogleAccount() {
+        guard !googleSigningIn else { return }
+        googleSigningIn = true
+        googleError = nil
+        Task { @MainActor in
+            defer { googleSigningIn = false }
+            do {
+                _ = try await google.signIn { NSWorkspace.shared.open($0) }
+                googleAccounts = google.accounts
+                NSApp.activate(ignoringOtherApps: true)
+                refreshGoogle()
+            } catch GoogleAuthError.listener(_) where !googleSigningIn {
+                // Cancelled.
+            } catch {
+                googleError = error.localizedDescription
+            }
+        }
+    }
+
+    func cancelGoogleSignIn() {
+        google.cancelSignIn()
+        googleSigningIn = false
+    }
+
+    func removeGoogleAccount(_ subject: String) {
+        Task { @MainActor in
+            await google.remove(subject)
+            googleAccounts = google.accounts
+            refreshGoogle()
+        }
+    }
+
+    func setGoogleCalendar(_ calendarID: String, enabled: Bool, account subject: String) {
+        google.setCalendar(calendarID, enabled: enabled, account: subject)
+        googleAccounts = google.accounts
+        refreshGoogle()
+    }
+
+    var googleConfigured: Bool { GoogleClient.configured != nil }
 
     /// Opens the event's call link and starts recording it.
     func joinAndRecord() {

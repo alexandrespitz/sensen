@@ -27,7 +27,7 @@ settings:
     ENABLE_HARDENED_RUNTIME: NO
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES
-    MARKETING_VERSION: "2.0.0-beta.3"
+    MARKETING_VERSION: "2.0.0-beta.4"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
 
@@ -38,6 +38,7 @@ targets:
     sources:
       - path: Sources/Core
       - path: Sources/Reader
+      - path: Sources/Calendar
       - path: Sources/Services
       - path: Sources/App
       - path: Sources/UI
@@ -55,6 +56,9 @@ targets:
         copy:
           destination: wrapper
           subpath: Contents/Helpers
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alexspitz.sensen
@@ -76,6 +80,8 @@ targets:
         NSMicrophoneUsageDescription: "Sensen records audio only while you dictate, and transcribes it entirely on this Mac."
         NSCalendarsFullAccessUsageDescription: "Sensen reads your calendars, only on this Mac, to name the meetings you record and offer Join & Record for the next one. It never changes your events."
         NSAudioCaptureUsageDescription: "Sensen records the other side of a meeting only while you record one. The audio stays on this Mac."
+        GOOGLE_OAUTH_CLIENT_ID: $(GOOGLE_OAUTH_CLIENT_ID)
+        GOOGLE_OAUTH_CLIENT_SECRET: $(GOOGLE_OAUTH_CLIENT_SECRET)
         NSSupportsAutomaticTermination: false
         NSSupportsSuddenTermination: false
 
@@ -115,6 +121,7 @@ targets:
     sources:
       - path: Sources/Core
       - path: Sources/Reader
+      - path: Sources/Calendar
       - path: Tests
     settings:
       base:

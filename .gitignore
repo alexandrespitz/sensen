@@ -8,3 +8,4 @@ Fixtures/*.wav
 Fixtures/*.aiff
 .DS_Store
 *.xcuserstate
+Config/Google.xcconfig
