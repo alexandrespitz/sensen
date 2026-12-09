@@ -16,8 +16,12 @@ struct PeopleView: View {
                     + "so it can label them in later meetings. Forget deletes it. Transcripts keep the names already written.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    // Not fixedSize: in the split view's detail it asked for
+                    // the whole sentence on one line, and the split view gave
+                    // up drawing the sidebar and this header.
+                    .lineLimit(3)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
             Divider()
 

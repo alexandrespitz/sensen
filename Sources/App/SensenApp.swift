@@ -29,6 +29,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let instanceGuard = SingleInstanceGuard()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let section = UIPreview.section {
+            // Debug builds only: the window alone, against a scratch data
+            // folder, with no hotkey, microphone, calendar or Keychain.
+            NSApp.setActivationPolicy(.regular)
+            MainActor.assumeIsolated {
+                AppCoordinator.shared.windowSection = section
+                DashboardWindowController.shared.show()
+                // SENSEN_UI_PREVIEW_THEN=Meetings switches page after 2 s, to
+                // check going from one page to another.
+                if let next = ProcessInfo.processInfo.environment["SENSEN_UI_PREVIEW_THEN"].flatMap(WindowSection.init) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { AppCoordinator.shared.windowSection = next }
+                }
+            }
+            return
+        }
         guard instanceGuard.acquire() else {
             let alert = NSAlert()
             alert.messageText = "Sensen is already running"
@@ -71,6 +86,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// The dashboard is a hand-managed window rather than a SwiftUI `Window` scene:
 /// a menu bar app needs to open it from places SwiftUI's scene plumbing cannot
 /// reach, such as launch-time onboarding.
+/// `SENSEN_UI_PREVIEW=People SENSEN_DATA_DIR=/tmp/x Sensen.app/Contents/MacOS/Sensen`
+/// opens just the window, for checking layouts. Debug builds only.
+enum UIPreview {
+    static let section: WindowSection? = {
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        guard let name = env["SENSEN_UI_PREVIEW"], let dir = env["SENSEN_DATA_DIR"], !dir.isEmpty else { return nil }
+        AppPaths.rootOverride = URL(fileURLWithPath: dir, isDirectory: true)
+        return WindowSection(rawValue: name) ?? .meetings
+        #else
+        return nil
+        #endif
+    }()
+}
+
 @MainActor
 final class DashboardWindowController {
 

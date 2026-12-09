@@ -71,7 +71,7 @@ final class AppCoordinator: ObservableObject {
     var micMonitor: AnyObject?
     var calendarTimer: Timer?
     /// Google Calendar, signed in from Settings (Sources/Calendar).
-    let google = GoogleAccounts()
+    let google = UIPreview.section != nil ? GoogleAccounts(secrets: MemorySecretStore()) : GoogleAccounts()
     var googleTimer: Timer?
     var googleEvents: [CalendarEvent] = []
     @Published var googleAccounts: [GoogleAccount] = []
