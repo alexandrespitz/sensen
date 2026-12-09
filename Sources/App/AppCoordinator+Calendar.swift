@@ -102,6 +102,12 @@ extension AppCoordinator {
             let result = await google.events(from: start, to: start.addingTimeInterval(3 * 86_400))
             googleEvents = result.events
             googleProblems = result.problems
+            // Counts only: no titles, no tokens.
+            let enabled = google.accounts.reduce(0) { $0 + $1.calendars.filter(\.enabled).count }
+            Log.info("Google: \(google.accounts.count) account(s), \(enabled) calendar(s) read, "
+                + "\(result.events.count) event(s) in the next 3 days, "
+                + "\(result.events.filter { $0.conferenceURL != nil }.count) with a call link")
+            for (email, problem) in result.problems { Log.error("Google: \(email): \(problem)") }
             googleAccounts = google.accounts
             refreshCalendar()
         }
@@ -114,7 +120,9 @@ extension AppCoordinator {
         Task { @MainActor in
             defer { googleSigningIn = false }
             do {
-                _ = try await google.signIn { NSWorkspace.shared.open($0) }
+                let account = try await google.signIn { NSWorkspace.shared.open($0) }
+                Log.info("Google: signed in \(account.email), \(account.calendars.count) calendar(s) listed, "
+                    + "\(account.calendars.filter(\.enabled).count) ticked")
                 googleAccounts = google.accounts
                 NSApp.activate(ignoringOtherApps: true)
                 refreshGoogle()
@@ -122,6 +130,7 @@ extension AppCoordinator {
                 // Cancelled.
             } catch {
                 googleError = error.localizedDescription
+                Log.error("Google sign-in failed: \(error.localizedDescription)")
             }
         }
     }
