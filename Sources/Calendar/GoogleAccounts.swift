@@ -19,6 +19,11 @@ final class GoogleAccounts {
     private let defaults: UserDefaults
     private let http = GoogleHTTP()
     private var accessTokens: [String: (token: String, expiry: Date)] = [:]
+    /// Refresh tokens already read, kept in memory until Sensen quits. The
+    /// access token runs out every hour, and going back to the Keychain each
+    /// time can bring macOS's password prompt back each time.
+    private var refreshTokens: [String: String] = [:]
+    private var pendingReads: [String: Task<String?, Never>] = [:]
     /// URL → (ETag, events) so an unchanged calendar costs a 304.
     private var cache: [URL: (etag: String, events: [CalendarEvent], next: String?)] = [:]
     private var listener: LoopbackListener?
@@ -78,6 +83,7 @@ final class GoogleAccounts {
         else { throw GoogleAuthError.badResponse }
 
         try secrets.write(refresh, account: identity.subject)
+        refreshTokens[identity.subject] = refresh
         accessTokens[identity.subject] = (tokens.accessToken, Date().addingTimeInterval((tokens.expiresIn ?? 3600) - 60))
         var account = accounts.first { $0.subject == identity.subject }
             ?? GoogleAccount(subject: identity.subject, email: identity.email, calendars: [])
@@ -97,6 +103,7 @@ final class GoogleAccounts {
     func remove(_ subject: String) async {
         if let refresh = await readSecret(subject) { await GoogleAuth.revoke(refresh, http: http) }
         secrets.delete(account: subject)
+        refreshTokens[subject] = nil
         accessTokens[subject] = nil
         accounts.removeAll { $0.subject == subject }
         // The ETag cache is keyed by URL, which doesn't say whose it is.
@@ -180,10 +187,19 @@ final class GoogleAccounts {
 
     /// Keychain reads run off the main thread: after an update macOS may ask
     /// for the password before handing the token over, and that wait must
-    /// only hold up the calendar, never dictation or the window.
-    private func readSecret(_ subject: String) async -> String? {
+    /// only hold up the calendar, never dictation or the window. One read at
+    /// a time per account, so a prompt left waiting doesn't stack up more.
+    func readSecret(_ subject: String) async -> String? {
+        if let known = refreshTokens[subject] { return known }
+        if let pending = pendingReads[subject] { return await pending.value }
         let secrets = self.secrets
-        return await Task.detached(priority: .utility) { secrets.read(account: subject) }.value
+        let read = Task.detached(priority: .utility) { secrets.read(account: subject) }
+        pendingReads[subject] = read
+        let token = await read.value
+        pendingReads[subject] = nil
+        // Signed out while the prompt was up: don't bring the token back.
+        if let token, accounts.contains(where: { $0.subject == subject }) { refreshTokens[subject] = token }
+        return token
     }
 
     private func accessToken(_ subject: String) async throws -> String {
@@ -193,6 +209,7 @@ final class GoogleAccounts {
         let response = try await GoogleAuth.refresh(refresh, client: client, http: http)
         accessTokens[subject] = (response.accessToken, Date().addingTimeInterval((response.expiresIn ?? 3600) - 60))
         if let rotated = response.refreshToken, rotated != refresh {
+            refreshTokens[subject] = rotated
             let secrets = self.secrets
             await Task.detached { try? secrets.write(rotated, account: subject) }.value
         }

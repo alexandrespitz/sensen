@@ -143,8 +143,27 @@ enum EventPicker {
             }
     }
 
+    /// The meeting on now or about to start (within `lookBehind`), else the
+    /// next one in the hour. A meeting you are in is never hidden by the
+    /// next one on the calendar.
     static func pick(_ events: [CalendarEvent], now: Date) -> CalendarEvent? {
-        candidates(events, now: now).first
+        current(events, now: now) ?? candidates(events, now: now).first
+    }
+
+    /// The event a recording or a call started now belongs to.
+    static func current(_ events: [CalendarEvent], now: Date) -> CalendarEvent? {
+        candidates(events, now: now).first { $0.start <= now + lookBehind }
+    }
+
+    /// Today's meetings still on or to come, in order, for the window.
+    static func today(_ events: [CalendarEvent], now: Date, calendar: Calendar = .current, limit: Int = 3) -> [CalendarEvent] {
+        Array(events
+            .filter {
+                !$0.isAllDay && !$0.declined && $0.end > now
+                    && ($0.start <= now || calendar.isDate($0.start, inSameDayAs: now))
+            }
+            .sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+            .prefix(limit))
     }
 
     private static func key(_ e: CalendarEvent, now: Date) -> [Double] {

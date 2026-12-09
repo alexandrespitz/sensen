@@ -18,6 +18,14 @@ struct SensenApp: App {
             }
         }
         .menuBarExtraStyle(.menu)
+        .commands {
+            CommandMenu("Meeting") {
+                // Fixed title and always on: SwiftUI doesn't refresh this item
+                // when a recording starts. toggleMeeting checks the state.
+                Button("Start or Stop Meeting") { coordinator.toggleMeeting() }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
+            }
+        }
     }
 }
 
@@ -35,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.setActivationPolicy(.regular)
             MainActor.assumeIsolated {
                 AppCoordinator.shared.windowSection = section
+                UIPreview.fill(AppCoordinator.shared)
                 DashboardWindowController.shared.show()
                 // SENSEN_UI_PREVIEW_THEN=Meetings switches page after 2 s, to
                 // check going from one page to another.
@@ -99,6 +108,30 @@ enum UIPreview {
         return nil
         #endif
     }()
+
+    /// SENSEN_UI_PREVIEW_STATE=events, quiet or recording: made-up meetings
+    /// for checking the Meetings page.
+    @MainActor static func fill(_ c: AppCoordinator) {
+        #if DEBUG
+        guard let state = ProcessInfo.processInfo.environment["SENSEN_UI_PREVIEW_STATE"] else { return }
+        c.googleAccounts = [GoogleAccount(subject: "preview", email: "alex@example.com", calendars: [])]
+        func event(_ title: String, in minutes: Double, link: Bool) -> CalendarEvent {
+            let start = Date().addingTimeInterval(minutes * 60)
+            return CalendarEvent(
+                id: title, title: title, start: start, end: start.addingTimeInterval(1800), isAllDay: false,
+                calendarID: "c", calendarTitle: "Work", attendees: [], declined: false,
+                conferenceURL: link ? URL(string: "https://meet.google.com/abc-defg-hij") : nil)
+        }
+        if state != "quiet" {
+            c.show([event("Weekly planning", in: -5, link: true), event("Coffee with Dana", in: 40, link: false),
+                    event("Quarterly roadmap review with the whole product and design team", in: 90, link: true)])
+        }
+        if state == "recording" {
+            c.meetingStartedAt = Date().addingTimeInterval(-754)
+            c.meetingElapsed = 754
+        }
+        #endif
+    }
 }
 
 @MainActor

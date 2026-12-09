@@ -41,6 +41,14 @@ enum CallApps {
         return calendarEventIsOn && matches(id, browsers)
     }
 
+    /// Several apps can have the microphone at once (a note taker and the
+    /// browser the call is in): the one to offer for, call apps first.
+    static func appToOffer(among ids: [String?], calendarEventIsOn: Bool) -> String? {
+        let ids = ids.compactMap { $0 }
+        return ids.first { shouldOffer(bundleID: $0, calendarEventIsOn: false) }
+            ?? ids.first { shouldOffer(bundleID: $0, calendarEventIsOn: calendarEventIsOn) }
+    }
+
     private static func matches(_ id: String, _ list: [String]) -> Bool {
         list.contains { let base = $0.lowercased(); return id == base || id.hasPrefix(base + ".") }
     }

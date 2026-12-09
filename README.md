@@ -91,7 +91,7 @@ make install  # builds, signs, copies to /Applications
 
 ## Meetings
 
-Pick **Start Meeting** in the menu bar. Sensen records your microphone ("Me")
+Click **Start Meeting** in the Sensen window or the menu bar, or press ⇧⌘M in the window. Sensen records your microphone ("Me")
 and the sound from your other apps ("Them") into one stereo file, and shows a
 red dot with a timer while it does. Stop it and the meeting is transcribed in
 the background; dictation always goes first.

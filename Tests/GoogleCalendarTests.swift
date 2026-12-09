@@ -186,6 +186,54 @@ final class GoogleCalendarTests: XCTestCase {
         XCTAssertEqual(GoogleAccounts(secrets: secrets, defaults: defaults).accounts, [])
     }
 
+    /// The Keychain can ask for the Mac password on every read, so a token is
+    /// read once per launch, also when two refreshes ask at the same time.
+    @MainActor
+    func testReadsTheKeychainOncePerLaunch() async throws {
+        final class CountingStore: SecretStore, @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            var reads: Int { lock.withLock { count } }
+            func read(account: String) -> String? {
+                lock.withLock { count += 1 }
+                Thread.sleep(forTimeInterval: 0.05)
+                return "1//refresh"
+            }
+            func write(_ secret: String, account: String) throws {}
+            func delete(account: String) {}
+            func accounts() -> [String] { ["1"] }
+        }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "sensen-google-\(UUID().uuidString)"))
+        defaults.set(try JSONEncoder().encode([GoogleAccount(subject: "1", email: "a@example.com", calendars: [])]),
+                     forKey: GoogleAccounts.defaultsKey)
+        let store = CountingStore()
+        let accounts = GoogleAccounts(secrets: store, defaults: defaults)
+        async let first = accounts.readSecret("1")
+        async let second = accounts.readSecret("1")
+        let both = await [first, second]
+        let later = await accounts.readSecret("1")
+        XCTAssertEqual(both + [later], ["1//refresh", "1//refresh", "1//refresh"])
+        XCTAssertEqual(store.reads, 1)
+    }
+
+    /// A Google Meet event as Google sends it today: both link fields, and a
+    /// local time offset. It is the current event while it is on.
+    func testAMeetEventIsPickedUpWhileItIsOn() throws {
+        let json = """
+            {"items":[{"id":"m1","iCalUID":"m1@google.com","status":"confirmed","summary":"Catch-up",
+              "start":{"dateTime":"2026-12-09T16:00:00-05:00","timeZone":"America/New_York"},
+              "end":{"dateTime":"2026-12-09T16:30:00-05:00","timeZone":"America/New_York"},
+              "hangoutLink":"https://meet.google.com/abc-defg-hij",
+              "conferenceData":{"entryPoints":[{"entryPointType":"video","uri":"https://meet.google.com/abc-defg-hij"}]}}]}
+            """
+        let events = try GoogleCalendarAPI.events(from: Data(json.utf8), calendar: calendar, accountEmail: "a@example.com").events
+        func at(_ t: String) -> Date { ISO8601DateFormatter().date(from: t)! }
+        XCTAssertEqual(EventPicker.current(events, now: at("2026-12-09T21:02:00Z"))?.link?.host, "meet.google.com")
+        XCTAssertNotNil(EventPicker.current(events, now: at("2026-12-09T20:50:00Z")))
+        XCTAssertNil(EventPicker.current(events, now: at("2026-12-09T20:49:00Z")))
+        XCTAssertNil(EventPicker.current(events, now: at("2026-12-09T21:30:00Z")))
+    }
+
     func testMemorySecretStore() throws {
         let store = MemorySecretStore()
         try store.write("a", account: "x")

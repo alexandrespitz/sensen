@@ -13,13 +13,6 @@ enum WindowSection: String, CaseIterable, Identifiable {
 /// Calendar, Join & Record, and the "another app is using the mic" offer.
 extension AppCoordinator {
 
-    /// The event a recording started now should belong to: the menu's event,
-    /// but only once it is about to start (10 minutes before) or under way.
-    var attachableEvent: CalendarEvent? {
-        guard let event = upcomingEvent, event.start.timeIntervalSinceNow <= EventPicker.lookBehind else { return nil }
-        return event
-    }
-
     func startCalendarAndMicWatch() {
         notifier.configure()
         notifier.onRecord = { [weak self] in
@@ -62,8 +55,8 @@ extension AppCoordinator {
         refreshCalendar()
     }
 
-    /// Settings, where calendars are connected.
-    func showCalendarSettings() {
+    /// Settings, where calendars are connected and permissions are given.
+    func showSettings() {
         windowSection = .settings
         DashboardWindowController.shared.show()
     }
@@ -78,13 +71,20 @@ extension AppCoordinator {
         if useCalendar, calendarAccess == .granted {
             calendars = calendarService.calendars()
             mac = calendarService.events(
-                from: now.addingTimeInterval(-12 * 3600), to: now.addingTimeInterval(EventPicker.lookAhead + 60),
+                from: now.addingTimeInterval(-12 * 3600), to: max(now.addingTimeInterval(EventPicker.lookAhead + 60),
+                        Calendar.current.startOfDay(for: now).addingTimeInterval(86_400)),
                 excluding: excludedCalendarIDs)
         } else {
             calendars = []
         }
         let events = CalendarMerge.merge([googleEvents, mac])
-        upcomingEvent = hasCalendarSource ? EventPicker.pick(events, now: now) : nil
+        show(hasCalendarSource ? events : [], now: now)
+    }
+
+    func show(_ events: [CalendarEvent], now: Date = Date()) {
+        upcomingEvent = EventPicker.pick(events, now: now)
+        attachableEvent = EventPicker.current(events, now: now)
+        todayEvents = EventPicker.today(events, now: now)
     }
 
     // MARK: - Google
@@ -156,9 +156,9 @@ extension AppCoordinator {
 
     var googleConfigured: Bool { GoogleClient.configured != nil }
 
-    /// Opens the event's call link and starts recording it.
-    func joinAndRecord() {
-        guard let event = upcomingEvent else { return }
+    /// Opens the event's call link, if it has one, and starts recording it.
+    func joinAndRecord(_ event: CalendarEvent? = nil) {
+        guard let event = event ?? upcomingEvent else { return }
         if let link = event.link { NSWorkspace.shared.open(link) }
         if !isInMeeting { startMeeting(event: event.meetingEvent) }
     }
@@ -186,8 +186,8 @@ extension AppCoordinator {
         if offerToRecordCalls {
             if micMonitor == nil {
                 let monitor = MicActivityMonitor()
-                monitor.onOtherAppStartedMic = { [weak self] bundleID in
-                    Task { @MainActor in self?.otherAppStartedMic(bundleID) }
+                monitor.onOtherAppsStartedMic = { [weak self] bundleIDs in
+                    Task { @MainActor in self?.otherAppsStartedMic(bundleIDs) }
                 }
                 monitor.start()
                 micMonitor = monitor
@@ -198,17 +198,19 @@ extension AppCoordinator {
         }
     }
 
-    private func otherAppStartedMic(_ bundleID: String?) {
+    private func otherAppsStartedMic(_ bundleIDs: [String?]) {
         // Never during dictation, Gaze Mode or a meeting already recording.
         guard offerToRecordCalls, !isInMeeting, !meetingBusy, !isRecording, !gazeMode else { return }
-        guard CallApps.shouldOffer(bundleID: bundleID, calendarEventIsOn: attachableEvent != nil) else {
-            Log.info("Mic in use by \(bundleID ?? "another app"); not a call app, no offer")
+        let names = bundleIDs.map { $0 ?? "another app" }.joined(separator: ", ")
+        refreshCalendar()
+        let eventIsOn = attachableEvent != nil
+        guard let bundleID = CallApps.appToOffer(among: bundleIDs, calendarEventIsOn: eventIsOn) else {
+            Log.info("Mic in use by \(names); no offer (calendar event on: \(eventIsOn))")
             return
         }
-        let app = bundleID
-            .flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
             .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
-        Log.info("Mic in use by \(bundleID ?? "another app"); offering to record")
+        Log.info("Mic in use by \(names); offering to record")
         notifier.offerToRecord(title: attachableEvent?.title, app: app)
     }
 

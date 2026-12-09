@@ -10,6 +10,18 @@ struct MeetingsView: View {
     @State private var meetings: [MeetingReader.Meeting] = []
 
     var body: some View {
+        VStack(spacing: 0) {
+            if coordinator.meetingsSupported {
+                MeetingStartBar(coordinator: coordinator)
+                Divider()
+            }
+            browser
+        }
+        .onAppear(perform: reload)
+        .onChange(of: coordinator.meetingsVersion) { _, _ in reload() }
+    }
+
+    private var browser: some View {
         HStack(spacing: 0) {
             List(selection: $coordinator.selectedMeetingID) {
                 ForEach(meetings, id: \.id) { meeting in
@@ -21,7 +33,7 @@ struct MeetingsView: View {
             .overlay {
                 if meetings.isEmpty {
                     Text(coordinator.meetingsSupported
-                         ? "No meetings yet.\nPick Start Meeting in the menu bar."
+                         ? "No meetings yet.\nClick Start Meeting above."
                          : "Meetings need macOS 14.2 or later.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
@@ -43,13 +55,92 @@ struct MeetingsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onAppear(perform: reload)
-        .onChange(of: coordinator.meetingsVersion) { _, _ in reload() }
     }
 
     private func reload() {
         meetings = MeetingReader(root: AppPaths.root).list()
         if coordinator.selectedMeetingID == nil { coordinator.selectedMeetingID = meetings.first?.id }
+    }
+}
+
+/// Top of the Meetings page: start or stop a recording, and today's next meetings.
+private struct MeetingStartBar: View {
+
+    @ObservedObject var coordinator: AppCoordinator
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Button { coordinator.toggleMeeting() } label: {
+                    Label(title, systemImage: coordinator.isInMeeting ? "stop.fill" : "record.circle")
+                        .lineLimit(1)
+                        .monospacedDigit()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(coordinator.isInMeeting ? .red : .accentColor)
+                .controlSize(.large)
+                .disabled(!coordinator.canToggleMeeting)
+                .help("⇧⌘M")
+
+                if !coordinator.isInMeeting, let event = coordinator.attachableEvent, event.link != nil {
+                    Button("Join & Record") { coordinator.joinAndRecord(event) }
+                        .controlSize(.large)
+                        .disabled(!coordinator.canToggleMeeting)
+                }
+                Spacer(minLength: 0)
+            }
+            if !coordinator.permissions.microphone.isGranted, UIPreview.section == nil {
+                note("Sensen needs the microphone to record. Allow it in Settings.", button: "Open Settings")
+            }
+            upcoming
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var title: String {
+        if coordinator.isInMeeting { return "Stop Meeting  \(AppCoordinator.clock(coordinator.meetingElapsed))" }
+        return coordinator.attachableEvent.map { "Start: \($0.title)" } ?? "Start Meeting"
+    }
+
+    @ViewBuilder private var upcoming: some View {
+        if !coordinator.hasCalendarSource {
+            note("Connect a calendar to see today's meetings here.", button: "Connect a Calendar…")
+        } else if coordinator.todayEvents.isEmpty {
+            note("No more meetings today on your connected calendars. Missing one? Add the account it's on.",
+                 button: "Calendars…")
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Upcoming").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                ForEach(Array(coordinator.todayEvents.enumerated()), id: \.offset) { _, event in
+                    HStack(spacing: 10) {
+                        Text(Self.when(event))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 76, alignment: .leading)
+                        Text(event.title).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Button(event.link == nil ? "Record" : "Join & Record") { coordinator.joinAndRecord(event) }
+                            .controlSize(.small)
+                            .disabled(coordinator.isInMeeting || !coordinator.canToggleMeeting)
+                    }
+                    .font(.system(size: 12))
+                }
+            }
+        }
+    }
+
+    private func note(_ text: String, button: String) -> some View {
+        HStack(spacing: 8) {
+            Text(text).lineLimit(1).foregroundStyle(.secondary)
+            Button(button) { coordinator.showSettings() }.buttonStyle(.link)
+        }
+        .font(.system(size: 12))
+    }
+
+    private static func when(_ event: CalendarEvent) -> String {
+        event.start <= Date() ? "Now" : event.start.formatted(date: .omitted, time: .shortened)
     }
 }
 

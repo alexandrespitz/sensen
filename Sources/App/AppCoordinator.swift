@@ -27,8 +27,8 @@ final class AppCoordinator: ObservableObject {
     @Published private(set) var elapsed: TimeInterval = 0
 
     /// Meeting capture: set while a meeting is recording.
-    @Published private(set) var meetingStartedAt: Date?
-    @Published private(set) var meetingElapsed: TimeInterval = 0
+    @Published var meetingStartedAt: Date?
+    @Published var meetingElapsed: TimeInterval = 0
     /// True while start/stop is in flight (the first start may sit on a prompt).
     @Published private(set) var meetingBusy = false
 
@@ -66,6 +66,10 @@ final class AppCoordinator: ObservableObject {
     @Published var calendars: [CalendarService.CalendarInfo] = []
     /// The event the menu bar offers: current, or starting within the hour.
     @Published var upcomingEvent: CalendarEvent?
+    /// On now or starting within 10 minutes: what a recording started now belongs to.
+    @Published var attachableEvent: CalendarEvent?
+    /// The next few meetings today, for the Meetings page.
+    @Published var todayEvents: [CalendarEvent] = []
     let calendarService = CalendarService()
     let notifier = MeetingNotifier()
     var micMonitor: AnyObject?
@@ -824,8 +828,14 @@ final class AppCoordinator: ObservableObject {
     var isInMeeting: Bool { meetingStartedAt != nil }
     var meetingsSupported: Bool { MeetingRecorder.isSupported }
 
+    var canToggleMeeting: Bool {
+        meetingsSupported && !meetingBusy && (isInMeeting || permissions.microphone.isGranted || UIPreview.section != nil)
+    }
+
     func toggleMeeting() {
         guard !meetingBusy else { return }
+        // No microphone yet: Settings is where it's allowed.
+        guard canToggleMeeting else { return showSettings() }
         isInMeeting ? stopMeeting() : startMeeting(event: attachableEvent?.meetingEvent)
     }
 

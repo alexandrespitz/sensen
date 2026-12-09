@@ -74,6 +74,26 @@ final class CalendarMeetingTests: XCTestCase {
         XCTAssertEqual(EventPicker.pick(events, now: now)?.id, "standup")
     }
 
+    /// 20 minutes into a meeting, the next one at the top of the hour must
+    /// not take its place.
+    func testTheNextMeetingDoesNotHideTheOneUnderWay() {
+        let events = [event("on-now", startsIn: -20, lasts: 60), event("next", startsIn: 40)]
+        XCTAssertEqual(EventPicker.current(events, now: now)?.id, "on-now")
+        XCTAssertEqual(EventPicker.pick(events, now: now)?.id, "on-now")
+        XCTAssertNil(EventPicker.current([event("next", startsIn: 11)], now: now))
+        XCTAssertEqual(EventPicker.current([event("next", startsIn: 10)], now: now)?.id, "next")
+    }
+
+    func testTodayListsTheNextThreeInOrder() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!   // `now` is 08:00 UTC
+        let events = [event("d", startsIn: 300), event("b", startsIn: 60), event("over", startsIn: -60),
+                      event("a", startsIn: -5), event("c", startsIn: 200), event("no", startsIn: 30, declined: true),
+                      event("all-day", startsIn: -480, lasts: 1440, allDay: true)]
+        XCTAssertEqual(EventPicker.today(events, now: now, calendar: utc).map(\.id), ["a", "b", "c"])
+        XCTAssertEqual(EventPicker.today([event("tomorrow", startsIn: 17 * 60)], now: now, calendar: utc), [])
+    }
+
     func testAnOngoingMeetingIsStillOffered() {
         XCTAssertEqual(EventPicker.pick([event("late-join", startsIn: -25, lasts: 60)], now: now)?.id, "late-join")
     }

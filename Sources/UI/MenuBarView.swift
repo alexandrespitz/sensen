@@ -23,7 +23,7 @@ struct MenuBarView: View {
                    : "Start Meeting") {
                 coordinator.toggleMeeting()
             }
-            .disabled(coordinator.meetingBusy || !coordinator.permissions.microphone.isGranted)
+            .disabled(!coordinator.canToggleMeeting)
 
             Button("Show Meetings in Finder") {
                 coordinator.revealMeetings()
@@ -65,7 +65,7 @@ struct MenuBarView: View {
     /// calendar is connected, one row that asks for access when clicked.
     @ViewBuilder private var calendarRow: some View {
         if !coordinator.hasCalendarSource {
-            Button("Connect a Calendar…") { coordinator.showCalendarSettings() }
+            Button("Connect a Calendar…") { coordinator.showSettings() }
         } else if let event = coordinator.upcomingEvent {
             Text("\(event.title) · \(Self.when(event))")
             Button(event.link == nil ? "Record This Meeting" : "Join & Record") {
