@@ -88,7 +88,13 @@ final class DashboardWindowController {
 
         let hosting = NSHostingController(
             rootView: DashboardView(coordinator: AppCoordinator.shared))
+        // The window decides its own size. Left to SwiftUI, a page whose ideal
+        // height is taller than the window (People, with its wrapped intro)
+        // grows the hosting view past the window, and AppKit shows its bottom:
+        // the sidebar rows and the page header end up above the visible area.
+        hosting.sizingOptions = []
         let window = NSWindow(contentViewController: hosting)
+        window.contentMinSize = NSSize(width: 900, height: 600)
         window.title = "Sensen"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
