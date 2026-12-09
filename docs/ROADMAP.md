@@ -20,3 +20,9 @@
 - **GridCARE's OK** before sharing.
 - **Rename the GitHub repository to `sensen`.**
 - **Download button → the direct DMG** for the first non-beta release.
+
+## Later
+
+- **Pin model downloads to a Hugging Face revision** (a commit, not `main`),
+  by forking FluidAudio's downloader or sending it a pull request, so
+  upstream edits can never break the model check on fresh installs again.
