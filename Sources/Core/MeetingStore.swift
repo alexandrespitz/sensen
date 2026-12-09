@@ -30,6 +30,10 @@ enum MeetingStore {
         var transcriptError: String?
         /// Set once the audio has been removed under the retention setting.
         var audioDeleted: Bool?
+        /// Pinned with "Keep audio": exempt from audio retention.
+        var keepAudio: Bool?
+        /// The calendar event this meeting was recorded for, if any.
+        var event: MeetingEvent?
 
         enum CodingKeys: String, CodingKey {
             case schemaVersion = "schema_version"
@@ -40,6 +44,8 @@ enum MeetingStore {
             case transcriptStatus = "transcript_status"
             case transcriptError = "transcript_error"
             case audioDeleted = "audio_deleted"
+            case keepAudio = "keep_audio"
+            case event
         }
     }
 
@@ -88,22 +94,25 @@ enum MeetingStore {
 
     /// Creates `inflight/<id>/` and a first meta.json (no end yet), so even a
     /// meeting that crashes in its first second knows when it started.
-    static func begin(at start: Date = Date()) throws -> Session {
+    static func begin(at start: Date = Date(), event: MeetingEvent? = nil) throws -> Session {
         AppPaths.ensure()
         let id = uniqueID(for: start)
         let folder = AppPaths.meetingsInflight.appendingPathComponent(id, isDirectory: true)
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        try writeMeta(Meta(id: id, start: start, appVersion: appVersion), in: folder)
+        var meta = Meta(id: id, start: start, appVersion: appVersion)
+        meta.event = event
+        try writeMeta(meta, in: folder)
         return Session(id: id, folder: folder, start: start)
     }
 
     /// Writes the final meta.json and moves the meeting out of `inflight/`.
     @discardableResult
     static func finish(_ session: Session, end: Date, durationSeconds: Double) throws -> URL {
-        let meta = Meta(
-            id: session.id, start: session.start, end: end,
-            durationSeconds: durationSeconds, appVersion: appVersion)
+        // Keep whatever was recorded at the start (the calendar event).
+        var meta = readMeta(in: session.folder) ?? Meta(id: session.id, start: session.start, appVersion: appVersion)
+        meta.end = end
+        meta.durationSeconds = durationSeconds
         try writeMeta(meta, in: session.folder)
         return try moveOutOfInflight(session.folder)
     }
@@ -134,6 +143,14 @@ enum MeetingStore {
         } catch {
             return false
         }
+    }
+
+    /// Pins or unpins a meeting's audio against retention.
+    @discardableResult
+    static func setKeepAudio(_ keep: Bool, in folder: URL) -> Bool {
+        guard var meta = readMeta(in: folder) else { return false }
+        meta.keepAudio = keep ? true : nil
+        return (try? writeMeta(meta, in: folder)) != nil
     }
 
     /// Finished meetings whose transcript is not done yet: never queued
@@ -178,7 +195,8 @@ enum MeetingStore {
         let cutoff = now.addingTimeInterval(-Double(days) * 86_400)
         return metas.compactMap { entry in
             let ended = entry.meta.end ?? entry.meta.start
-            guard entry.meta.transcriptStatus == .done, entry.meta.audioDeleted != true, ended < cutoff
+            guard entry.meta.transcriptStatus == .done, entry.meta.audioDeleted != true,
+                  entry.meta.keepAudio != true, ended < cutoff
             else { return nil }
             return entry.folder
         }

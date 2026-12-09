@@ -46,6 +46,9 @@ enum Prefs {
         static let allowUnverifiedModel = "allowUnverifiedModel"
         static let meetingConsentShown = "meetingConsentShown"
         static let meetingAudioRetention = "meetingAudioRetention"
+        static let useCalendar = "useCalendar"
+        static let excludedCalendarIDs = "excludedCalendarIDs"
+        static let offerToRecordCalls = "offerToRecordCalls"
     }
 
     private static var defaults: UserDefaults { .standard }
@@ -61,6 +64,8 @@ enum Prefs {
             Key.livePreview: true,
             Key.playSounds: true,
             Key.tidyEnabled: false,
+            Key.useCalendar: false,
+            Key.offerToRecordCalls: true,
         ])
     }
 
@@ -79,6 +84,25 @@ enum Prefs {
     static var meetingAudioRetention: MeetingAudioRetention {
         get { MeetingAudioRetention(rawValue: defaults.string(forKey: Key.meetingAudioRetention) ?? "") ?? .keep }
         set { defaults.set(newValue.rawValue, forKey: Key.meetingAudioRetention) }
+    }
+
+    /// Read the Mac's calendars to name meetings and offer Join & Record.
+    /// Off until the user turns it on (that is when access is requested).
+    static var useCalendar: Bool {
+        get { defaults.bool(forKey: Key.useCalendar) }
+        set { defaults.set(newValue, forKey: Key.useCalendar) }
+    }
+
+    /// Calendars the user unticked.
+    static var excludedCalendarIDs: Set<String> {
+        get { Set(defaults.stringArray(forKey: Key.excludedCalendarIDs) ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: Key.excludedCalendarIDs) }
+    }
+
+    /// Offer (never start) a recording when another app starts using the mic.
+    static var offerToRecordCalls: Bool {
+        get { defaults.bool(forKey: Key.offerToRecordCalls) }
+        set { defaults.set(newValue, forKey: Key.offerToRecordCalls) }
     }
 
     static var autoPaste: Bool {

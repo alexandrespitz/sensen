@@ -1,35 +1,52 @@
 import SwiftUI
 
+/// The Sensen window: a sidebar with Meetings first, then Dictation (the
+/// dictation history), People and Settings.
 struct DashboardView: View {
 
     @ObservedObject var coordinator: AppCoordinator
-    @State private var tab: Tab = .general
 
-    enum Tab: String, CaseIterable, Identifiable {
-        case general = "General"
-        case history = "History"
-        var id: String { rawValue }
+    private var sections: [WindowSection] {
+        coordinator.meetingsSupported ? WindowSection.allCases : [.dictation, .settings]
     }
 
     var body: some View {
         Group {
             if coordinator.didCompleteOnboarding {
-                TabView(selection: $tab) {
-                    GeneralTab(coordinator: coordinator)
-                        .tabItem { Label("General", systemImage: "gearshape") }
-                        .tag(Tab.general)
-
-                    HistoryTab(coordinator: coordinator)
-                        .tabItem { Label("History", systemImage: "text.alignleft") }
-                        .tag(Tab.history)
+                NavigationSplitView {
+                    List(sections, selection: Binding(
+                        get: { coordinator.windowSection },
+                        set: { if let s = $0 { coordinator.windowSection = s } })
+                    ) { section in
+                        Label(section.rawValue, systemImage: Self.symbol(section)).tag(section)
+                    }
+                    .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
+                } detail: {
+                    switch coordinator.windowSection {
+                    case .meetings: MeetingsView(coordinator: coordinator)
+                    case .dictation: HistoryTab(coordinator: coordinator)
+                    case .people: PeopleView(coordinator: coordinator)
+                    case .settings: GeneralTab(coordinator: coordinator)
+                    }
                 }
-                .padding(.top, 8)
             } else {
                 OnboardingView(coordinator: coordinator)
             }
         }
-        .frame(minWidth: 720, minHeight: 560)
-        .onAppear { coordinator.refreshPending() }
+        .frame(minWidth: 900, minHeight: 600)
+        .onAppear {
+            coordinator.refreshPending()
+            if !sections.contains(coordinator.windowSection) { coordinator.windowSection = sections[0] }
+        }
+    }
+
+    private static func symbol(_ section: WindowSection) -> String {
+        switch section {
+        case .meetings: return "person.2.wave.2"
+        case .dictation: return "text.bubble"
+        case .people: return "person.crop.circle"
+        case .settings: return "gearshape"
+        }
     }
 }
 

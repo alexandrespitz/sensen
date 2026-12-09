@@ -14,7 +14,10 @@ struct GeneralTab: View {
                 microphoneCard
                 learningCard
                 settingsCard
-                if coordinator.meetingsSupported { aiToolsCard }
+                if coordinator.meetingsSupported {
+                    calendarCard
+                    aiToolsCard
+                }
                 aboutCard
             }
             .padding(20)
@@ -484,6 +487,74 @@ struct GeneralTab: View {
                     + "affected. The downloaded speech model stays (it "
                     + "contains nothing of yours) — remove it by deleting "
                     + "~/Library/Application Support/FluidAudio.")
+            }
+        }
+    }
+
+    // MARK: - Calendar
+
+    private var calendarCard: some View {
+        SectionCard(
+            title: "Calendar & calls",
+            subtitle: "Name recordings after your calendar events and offer Join & Record for the next one."
+        ) {
+            Toggle("Use my calendar", isOn: Binding(
+                get: { coordinator.useCalendar },
+                set: { on in on ? coordinator.enableCalendar() : (coordinator.useCalendar = false) }))
+
+            if coordinator.useCalendar {
+                switch coordinator.calendarAccess {
+                case .denied:
+                    HStack {
+                        Text("Sensen isn't allowed to read your calendars.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                        Button("Open Privacy Settings") { coordinator.openCalendarPrivacySettings() }
+                            .controlSize(.small)
+                    }
+                case .notDetermined:
+                    Text("Waiting for permission…").font(.system(size: 11)).foregroundStyle(.secondary)
+                case .granted:
+                    if coordinator.calendars.isEmpty {
+                        HStack {
+                            Text("No calendars on this Mac. Add your Google or other accounts in Internet Accounts.")
+                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button("Open Internet Accounts") { coordinator.openInternetAccounts() }
+                                .controlSize(.small)
+                        }
+                    } else {
+                        calendarList
+                    }
+                }
+            }
+
+            Divider()
+
+            Toggle(isOn: $coordinator.offerToRecordCalls) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Offer to record when a call starts")
+                    Text("When another app starts using the microphone, Sensen shows a notification with a "
+                         + "Record button. It never starts recording on its own.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var calendarList: some View {
+        let groups = Dictionary(grouping: coordinator.calendars, by: \.source)
+        return VStack(alignment: .leading, spacing: 6) {
+            ForEach(groups.keys.sorted(), id: \.self) { source in
+                Text(source).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                ForEach(groups[source] ?? []) { calendar in
+                    Toggle(calendar.title, isOn: Binding(
+                        get: { !coordinator.excludedCalendarIDs.contains(calendar.id) },
+                        set: { _ in coordinator.toggleCalendarSelection(calendar.id) }))
+                        .toggleStyle(.checkbox)
+                        .padding(.leading, 8)
+                }
             }
         }
     }

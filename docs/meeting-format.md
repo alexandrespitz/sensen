@@ -87,8 +87,42 @@ file size, not the header, when a meeting may still be in `inflight/`.
 | `transcript_status` | string, optional| `pending`, `done` or `failed`; absent = never queued   |
 | `transcript_error`  | string, optional| why it failed, only with `failed`                      |
 | `audio_deleted`     | bool, optional  | `true` once retention removed `audio.wav`              |
+| `keep_audio`        | bool, optional  | `true` = pinned "Keep audio"; retention skips it       |
+| `event`             | object, optional| the calendar event it was recorded for (below)         |
 
 Status moves: anything → `pending`; `pending` → `done` or `failed`.
+
+### event
+
+Present when the meeting was started from the calendar (Join & Record, or
+Start Meeting / Record while an event was about to start or under way). Read
+from the Mac's calendars on the Mac; nothing is fetched from the network.
+
+```json
+"event": {
+  "title": "Weekly planning",
+  "calendar_event_id": "7kukuqrfedlm2f9t4a1mnc0ii2@google.com",
+  "calendar": "Work",
+  "start": "2026-12-09T15:00:00.000Z",
+  "end": "2026-12-09T15:30:00.000Z",
+  "organizer": { "name": "Dana Lee", "email": "dana@example.com" },
+  "attendees": [
+    { "name": "Dana Lee", "email": "dana@example.com" },
+    { "name": null, "email": "sam@example.com" }
+  ],
+  "link": "https://meet.google.com/abc-defg-hij"
+}
+```
+
+| key                 | type            | notes                                                    |
+|---------------------|-----------------|----------------------------------------------------------|
+| `title`             | string          | the event title; also the transcript's heading           |
+| `calendar_event_id` | string          | the calendar's own id for the event (iCalendar UID when the account provides one) |
+| `calendar`          | string, optional| the calendar's name                                      |
+| `start`, `end`      | ISO 8601, opt.  | the scheduled times, not the recording's                 |
+| `organizer`         | person, optional| `{ "name", "email" }`, either may be absent              |
+| `attendees`         | [person]        | people on the invite (rooms and resources left out)      |
+| `link`              | string, optional| the Zoom, Meet, Teams or Webex link found in the event   |
 
 ## transcript.json
 

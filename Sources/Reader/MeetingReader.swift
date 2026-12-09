@@ -39,13 +39,39 @@ struct MeetingReader {
         var transcriptStatus: String
         var transcriptError: String?
         var hasTranscript: Bool
+        var hasAudio: Bool
+        var keepAudio: Bool
+        var event: Event?
+        /// Named speakers in the transcript, in order of first appearance.
+        var speakers: [String]
 
         enum CodingKeys: String, CodingKey {
-            case id, start, end, title
+            case id, start, end, title, event, speakers
             case durationSeconds = "duration_s"
             case transcriptStatus = "transcript_status"
             case transcriptError = "transcript_error"
             case hasTranscript = "has_transcript"
+            case hasAudio = "has_audio"
+            case keepAudio = "keep_audio"
+        }
+    }
+
+    /// The calendar event a meeting was recorded for (meta.json "event").
+    struct Event: Codable, Equatable {
+        struct Person: Codable, Equatable {
+            var name: String?
+            var email: String?
+        }
+        var title: String
+        var calendarEventID: String?
+        var calendar: String?
+        var organizer: Person?
+        var attendees: [Person]?
+        var link: String?
+
+        enum CodingKeys: String, CodingKey {
+            case title, calendar, organizer, attendees, link
+            case calendarEventID = "calendar_event_id"
         }
     }
 
@@ -66,12 +92,13 @@ struct MeetingReader {
         var timestamp: String
         var startSeconds: Double
         var channel: String
+        var speaker: String?
         var line: String
 
         enum CodingKeys: String, CodingKey {
             case meetingID = "meeting_id", timestamp
             case startSeconds = "start_s"
-            case channel, line
+            case channel, speaker, line
         }
     }
 
@@ -145,8 +172,8 @@ struct MeetingReader {
                 let stamp = Self.timestamp(segment.start)
                 matches.append(Match(
                     meetingID: meeting.id, timestamp: stamp, startSeconds: segment.start,
-                    channel: segment.channel,
-                    line: "[\(stamp)] \(Self.label(segment.channel)): \(segment.text)"))
+                    channel: segment.channel, speaker: segment.speaker,
+                    line: "[\(stamp)] \(Self.label(segment)): \(segment.text)"))
                 if let limit, matches.count >= limit { return matches }
             }
         }
@@ -173,11 +200,14 @@ struct MeetingReader {
             var durationSeconds: Double?
             var transcriptStatus: String?
             var transcriptError: String?
+            var keepAudio: Bool?
+            var event: Event?
             enum CodingKeys: String, CodingKey {
-                case id, start, end
+                case id, start, end, event
                 case durationSeconds = "duration_s"
                 case transcriptStatus = "transcript_status"
                 case transcriptError = "transcript_error"
+                case keepAudio = "keep_audio"
             }
         }
         guard let data = try? Data(contentsOf: folder.appendingPathComponent("meta.json")),
@@ -185,15 +215,28 @@ struct MeetingReader {
               let start = Self.parseDate(meta.start)
         else { return nil }
         let id = folder.lastPathComponent
-        let hasTranscript = FileManager.default.fileExists(
-            atPath: folder.appendingPathComponent("transcript.json").path)
+        let fm = FileManager.default
+        let hasTranscript = fm.fileExists(atPath: folder.appendingPathComponent("transcript.json").path)
         return Meeting(
             id: id, start: start, end: meta.end.flatMap(Self.parseDate),
             durationSeconds: meta.durationSeconds,
-            title: title(in: folder, start: start),
+            title: meta.event?.title ?? title(in: folder, start: start),
             transcriptStatus: meta.transcriptStatus ?? "none",
             transcriptError: meta.transcriptError,
-            hasTranscript: hasTranscript)
+            hasTranscript: hasTranscript,
+            hasAudio: fm.fileExists(atPath: folder.appendingPathComponent("audio.wav").path),
+            keepAudio: meta.keepAudio ?? false,
+            event: meta.event,
+            speakers: hasTranscript ? speakerNames(in: folder) : [])
+    }
+
+    private func speakerNames(in folder: URL) -> [String] {
+        struct File: Decodable { var segments: [Segment] }
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("transcript.json")),
+              let file = try? JSONDecoder().decode(File.self, from: data) else { return [] }
+        var seen: [String] = []
+        for name in file.segments.compactMap(\.speaker) where !seen.contains(name) { seen.append(name) }
+        return seen
     }
 
     /// The transcript's own heading if there is one, else one made from the start time.
@@ -232,6 +275,12 @@ struct MeetingReader {
     static func timestamp(_ seconds: Double) -> String {
         let total = max(0, Int(seconds))
         return String(format: "%02d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+    }
+
+    /// The speaker's name when the transcript has one, else Me / Them.
+    static func label(_ segment: Segment) -> String {
+        if let name = segment.speaker, !name.isEmpty { return name }
+        return label(segment.channel)
     }
 
     static func label(_ channel: String) -> String {

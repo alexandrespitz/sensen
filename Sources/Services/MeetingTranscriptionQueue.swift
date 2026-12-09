@@ -110,6 +110,7 @@ final class MeetingTranscriptionQueue {
 
     static func title(for folder: URL) -> String {
         guard let meta = MeetingStore.readMeta(in: folder) else { return "Meeting \(folder.lastPathComponent)" }
+        if let title = meta.event?.title, !title.isEmpty { return title }
         let f = DateFormatter()
         f.dateStyle = .long
         f.timeStyle = .short

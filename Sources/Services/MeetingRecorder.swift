@@ -73,11 +73,11 @@ final class MeetingRecorder {
     /// Starts recording. Asks for the system-audio permission the first time.
     /// Blocking (it may wait on that prompt), so call it off the main thread.
     @discardableResult
-    func start() throws -> MeetingStore.Session {
+    func start(event: MeetingEvent? = nil) throws -> MeetingStore.Session {
         guard #available(macOS 14.2, *) else { throw MeetingError.unsupported }
         guard !isRecording else { throw MeetingError.alreadyRecording }
 
-        let session = try MeetingStore.begin()
+        let session = try MeetingStore.begin(event: event)
         do {
             try queue.sync {
                 writer = try WavWriter(

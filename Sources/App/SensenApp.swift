@@ -85,7 +85,7 @@ final class DashboardWindowController {
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 760, height: 600))
+        window.setContentSize(NSSize(width: 1000, height: 680))
         window.center()
 
         self.window = window

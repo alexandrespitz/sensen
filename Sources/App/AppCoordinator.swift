@@ -41,6 +41,40 @@ final class AppCoordinator: ObservableObject {
     }
 
     @Published var autoPaste: Bool { didSet { Prefs.autoPaste = autoPaste } }
+
+    // Calendar (see AppCoordinator+Calendar.swift)
+    @Published var useCalendar: Bool {
+        didSet {
+            guard useCalendar != oldValue else { return }
+            Prefs.useCalendar = useCalendar
+            useCalendar ? enableCalendar() : disableCalendar()
+        }
+    }
+    @Published var excludedCalendarIDs: Set<String> {
+        didSet {
+            Prefs.excludedCalendarIDs = excludedCalendarIDs
+            refreshCalendar()
+        }
+    }
+    @Published var offerToRecordCalls: Bool {
+        didSet {
+            Prefs.offerToRecordCalls = offerToRecordCalls
+            updateMicMonitor()
+        }
+    }
+    @Published var calendarAccess: CalendarService.Access = .notDetermined
+    @Published var calendars: [CalendarService.CalendarInfo] = []
+    /// The event the menu bar offers: current, or starting within the hour.
+    @Published var upcomingEvent: CalendarEvent?
+    let calendarService = CalendarService()
+    let notifier = MeetingNotifier()
+    var micMonitor: AnyObject?
+    var calendarTimer: Timer?
+    /// Meeting window navigation, so a notification can open a meeting.
+    @Published var selectedMeetingID: String?
+    @Published var windowSection: WindowSection = .meetings
+    /// Bumped whenever a meeting folder changes, so the window reloads.
+    @Published var meetingsVersion = 0
     @Published var meetingAudioRetention: MeetingAudioRetention {
         didSet {
             Prefs.meetingAudioRetention = meetingAudioRetention
@@ -129,6 +163,9 @@ final class AppCoordinator: ObservableObject {
 
         hotkey = Prefs.hotkey
         autoPaste = Prefs.autoPaste
+        useCalendar = Prefs.useCalendar
+        excludedCalendarIDs = Prefs.excludedCalendarIDs
+        offerToRecordCalls = Prefs.offerToRecordCalls
         meetingAudioRetention = Prefs.meetingAudioRetention
         saveHistory = Prefs.saveHistory
         retention = Prefs.retention
@@ -158,6 +195,7 @@ final class AppCoordinator: ObservableObject {
 
     func start() {
         recoverMeetings()
+        startCalendarAndMicWatch()
         tap.start(spec: hotkey)
         permissionsService.startPolling()
         controller.collectGarbage()
@@ -772,10 +810,11 @@ final class AppCoordinator: ObservableObject {
 
     func toggleMeeting() {
         guard !meetingBusy else { return }
-        isInMeeting ? stopMeeting() : startMeeting()
+        isInMeeting ? stopMeeting() : startMeeting(event: attachableEvent?.meetingEvent)
     }
 
-    private func startMeeting() {
+    func startMeeting(event: MeetingEvent?) {
+        guard !isInMeeting, !meetingBusy else { return }
         if !Prefs.meetingConsentShown {
             NSApp.activate(ignoringOtherApps: true)
             let alert = NSAlert()
@@ -805,12 +844,13 @@ final class AppCoordinator: ObservableObject {
         }
         // Off the main thread: the first start waits on the system-audio prompt.
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = Result { try recorder.start() }
+            let result = Result { try recorder.start(event: event) }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.meetingBusy = false
                 switch result {
                 case .success(let session):
+                    self.notifier.withdrawRecordOffer()
                     self.meetingStartedAt = session.start
                     self.meetingElapsed = 0
                     self.meetingTimer?.invalidate()
@@ -841,6 +881,7 @@ final class AppCoordinator: ObservableObject {
                 self.meetingBusy = false
                 self.meetingStartedAt = nil
                 self.meetingElapsed = 0
+                self.meetingsVersion += 1
                 if let finished {
                     self.meetingTranscripts.enqueue(finished.folder)
                     let minutes = Int(finished.durationSeconds / 60)
@@ -852,7 +893,13 @@ final class AppCoordinator: ObservableObject {
         }
     }
 
+    func setKeepAudio(_ keep: Bool, meetingID: String) {
+        MeetingStore.setKeepAudio(keep, in: AppPaths.meetings.appendingPathComponent(meetingID, isDirectory: true))
+        meetingsVersion += 1
+    }
+
     private func meetingTranscribed(_ outcome: MeetingTranscriptionQueue.Outcome) {
+        meetingsVersion += 1
         if let error = outcome.error {
             hud.show(.message("Meeting transcript failed: \(error)"), autoHideAfter: 6)
         } else {
