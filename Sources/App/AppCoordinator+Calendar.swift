@@ -106,7 +106,7 @@ extension AppCoordinator {
             let enabled = google.accounts.reduce(0) { $0 + $1.calendars.filter(\.enabled).count }
             Log.info("Google: \(google.accounts.count) account(s), \(enabled) calendar(s) read, "
                 + "\(result.events.count) event(s) in the next 3 days, "
-                + "\(result.events.filter { $0.conferenceURL != nil }.count) with a call link")
+                + Self.linkSummary(result.events))
             for (email, problem) in result.problems { Log.error("Google: \(email): \(problem)") }
             googleAccounts = google.accounts
             refreshCalendar()
@@ -214,5 +214,18 @@ extension AppCoordinator {
         windowSection = .meetings
         selectedMeetingID = id
         DashboardWindowController.shared.show()
+    }
+
+    /// Where each event's call link came from, as counts: no titles, no URLs.
+    static func linkSummary(_ events: [CalendarEvent]) -> String {
+        var conference = 0, location = 0, notes = 0, none = 0
+        for e in events {
+            if e.conferenceURL != nil { conference += 1 }
+            else if MeetingLink.find(url: nil, location: e.location, notes: nil) != nil { location += 1 }
+            else if MeetingLink.find(url: nil, location: nil, notes: e.notes) != nil { notes += 1 }
+            else { none += 1 }
+        }
+        return "call links: \(conference) from Google's conference data, \(location) from the location, "
+            + "\(notes) from the description, \(none) without"
     }
 }

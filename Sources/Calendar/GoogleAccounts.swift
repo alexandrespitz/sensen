@@ -95,7 +95,7 @@ final class GoogleAccounts {
 
     /// Revokes the token at Google, then deletes it and the account here.
     func remove(_ subject: String) async {
-        if let refresh = secrets.read(account: subject) { await GoogleAuth.revoke(refresh, http: http) }
+        if let refresh = await readSecret(subject) { await GoogleAuth.revoke(refresh, http: http) }
         secrets.delete(account: subject)
         accessTokens[subject] = nil
         accounts.removeAll { $0.subject == subject }
@@ -178,13 +178,24 @@ final class GoogleAccounts {
         return events
     }
 
+    /// Keychain reads run off the main thread: after an update macOS may ask
+    /// for the password before handing the token over, and that wait must
+    /// only hold up the calendar, never dictation or the window.
+    private func readSecret(_ subject: String) async -> String? {
+        let secrets = self.secrets
+        return await Task.detached(priority: .utility) { secrets.read(account: subject) }.value
+    }
+
     private func accessToken(_ subject: String) async throws -> String {
         if let t = accessTokens[subject], t.expiry > Date() { return t.token }
         guard let client else { throw GoogleAuthError.notConfigured }
-        guard let refresh = secrets.read(account: subject) else { throw GoogleAuthError.notSignedIn }
+        guard let refresh = await readSecret(subject) else { throw GoogleAuthError.notSignedIn }
         let response = try await GoogleAuth.refresh(refresh, client: client, http: http)
         accessTokens[subject] = (response.accessToken, Date().addingTimeInterval((response.expiresIn ?? 3600) - 60))
-        if let rotated = response.refreshToken, rotated != refresh { try? secrets.write(rotated, account: subject) }
+        if let rotated = response.refreshToken, rotated != refresh {
+            let secrets = self.secrets
+            await Task.detached { try? secrets.write(rotated, account: subject) }.value
+        }
         return response.accessToken
     }
 
