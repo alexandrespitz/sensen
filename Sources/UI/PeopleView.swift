@@ -22,9 +22,16 @@ struct PeopleView: View {
             Divider()
 
             if coordinator.people.isEmpty {
-                Text("No voices yet. Name a voice from a meeting's \u{201C}Who is this?\u{201D} card.")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 8) {
+                    Image(systemName: "person.crop.circle.badge.questionmark")
+                        .font(.system(size: 36)).foregroundStyle(.tertiary)
+                    Text("No voices yet").font(.system(size: 14, weight: .medium))
+                    Text("Name a speaker in a meeting (the \u{201C}Who is this?\u{201D} card) and they'll appear here.")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(40)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     ForEach(coordinator.people) { person in

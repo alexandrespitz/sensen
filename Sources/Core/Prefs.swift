@@ -21,6 +21,7 @@ enum Prefs {
         /// Retired in 2.0.0-beta.3; read once by the migration.
         static let retention = "audioRetention"
         static let keepDictationAudio = "keepDictationAudio"
+        static let showInDock = "showInDock"
         static let retentionMigrated = "retentionMigrated30d"
         static let didOnboard = "didCompleteOnboarding"
         static let launchAtLogin = "launchAtLogin"
@@ -70,6 +71,16 @@ enum Prefs {
     static var keepDictationAudio: Bool {
         get { defaults.bool(forKey: Key.keepDictationAudio) }
         set { defaults.set(newValue, forKey: Key.keepDictationAudio) }
+    }
+
+    /// Shows Sensen in the Dock and ⌘-Tab, so it stays findable when a full
+    /// menu bar hides its icon. On by default.
+    static func showInDock(_ store: UserDefaults = .standard) -> Bool {
+        store.object(forKey: Key.showInDock) as? Bool ?? true
+    }
+    static var showInDock: Bool {
+        get { showInDock(defaults) }
+        set { defaults.set(newValue, forKey: Key.showInDock) }
     }
 
     /// One-time move from the old retention pickers to the 30-day rule.

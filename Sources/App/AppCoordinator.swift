@@ -89,6 +89,14 @@ final class AppCoordinator: ObservableObject {
     @Published var peopleMeetingCounts: [UUID: Int] = [:]
     @Published var peopleError: String?
     @Published var saveHistory: Bool { didSet { Prefs.saveHistory = saveHistory } }
+    @Published var showInDock: Bool = Prefs.showInDock {
+        didSet {
+            Prefs.showInDock = showInDock
+            NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
+            // Leaving the Dock deactivates the app; keep the window in front.
+            if !showInDock { DispatchQueue.main.async { DashboardWindowController.shared.show() } }
+        }
+    }
     @Published var keepDictationAudio: Bool {
         didSet {
             Prefs.keepDictationAudio = keepDictationAudio

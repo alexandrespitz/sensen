@@ -308,6 +308,13 @@ final class VoiceMemoryTests: XCTestCase {
         XCTAssertEqual(MeetingStore.readMeta(in: AppPaths.meetings.appendingPathComponent("a"))?.keepAudio, true)
         XCTAssertNil(MeetingStore.readMeta(in: AppPaths.meetings.appendingPathComponent("b"))?.keepAudio)
     }
+
+    func testShowInDockDefaultsOn() throws {
+        let store = try XCTUnwrap(UserDefaults(suiteName: "sensen-dock-\(UUID().uuidString)"))
+        XCTAssertTrue(Prefs.showInDock(store))
+        store.set(false, forKey: "showInDock")
+        XCTAssertFalse(Prefs.showInDock(store))
+    }
 }
 
 /// Deterministic random numbers, so the synthetic voices are the same each run.

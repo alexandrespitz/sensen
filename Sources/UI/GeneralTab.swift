@@ -339,6 +339,17 @@ struct GeneralTab: View {
 
     private var settingsCard: some View {
         SectionCard(title: "Behaviour") {
+            Toggle(isOn: $coordinator.showInDock) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Show in Dock")
+                    Text("Sensen appears in the Dock and ⌘-Tab, and its window is always one click away. "
+                        + "Off: menu bar only (a full menu bar can hide it; open Sensen from Spotlight to get the window).")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
             Toggle(isOn: $coordinator.autoPaste) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Paste automatically after dictating")

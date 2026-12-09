@@ -13,7 +13,7 @@ struct DashboardView: View {
     var body: some View {
         Group {
             if coordinator.didCompleteOnboarding {
-                NavigationSplitView {
+                NavigationSplitView(columnVisibility: .constant(.all)) {
                     List(sections, selection: Binding(
                         get: { coordinator.windowSection },
                         set: { if let s = $0 { coordinator.windowSection = s } })
@@ -21,6 +21,8 @@ struct DashboardView: View {
                         Label(section.rawValue, systemImage: Self.symbol(section)).tag(section)
                     }
                     .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
+                    // The sidebar is the only way around the window: never hide it.
+                    .toolbar(removing: .sidebarToggle)
                 } detail: {
                     switch coordinator.windowSection {
                     case .meetings: MeetingsView(coordinator: coordinator)

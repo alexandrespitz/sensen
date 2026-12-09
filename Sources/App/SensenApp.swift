@@ -33,15 +33,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let alert = NSAlert()
             alert.messageText = "Sensen is already running"
             alert.informativeText =
-                "Look for the microphone icon in the menu bar. If it is not there, "
-                + "force-quit the other copy and open Sensen again."
+                "Look for Sensen in the Dock or the menu bar. If it is in neither, "
+                + "quit the other copy from Activity Monitor and open Sensen again."
             alert.alertStyle = .warning
             alert.runModal()
             NSApp.terminate(nil)
             return
         }
 
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.setActivationPolicy(Prefs.showInDock ? .regular : .accessory)
 
         MainActor.assumeIsolated {
             let coordinator = AppCoordinator.shared
