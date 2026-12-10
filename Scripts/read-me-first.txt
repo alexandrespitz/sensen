@@ -1,0 +1,78 @@
+Sensen: private dictation and meeting notes for your Mac
+=========================================================
+
+Sensen types what you say, in any app. It also records your meetings and
+writes down who said what. It's free, and your audio and transcripts stay on
+your Mac.
+
+This is a beta, so expect a few rough edges.
+
+
+What you need
+-------------
+  • A Mac with an Apple chip (M1 or newer). Intel Macs don't work.
+  • macOS 14.2 or later.
+  • About 500 MB of free space, and internet the first time you open it.
+
+
+Installing
+----------
+1. Drag Sensen onto the Applications folder in this window.
+2. Open Sensen from your Applications folder. macOS will block it, because
+   it isn't registered with Apple yet. Click Done (not Move to Trash).
+3. Open System Settings > Privacy & Security and scroll down to the message
+   about Sensen. Click Open Anyway and confirm with your password.
+
+You only do this once per version. Only do it if you got this file directly
+from someone you trust.
+
+
+The first time you open it
+--------------------------
+Sensen downloads its speech model (about 480 MB, once). It asks for:
+
+  • Microphone: to hear you.
+  • Accessibility: to notice your dictation key and type the text for you.
+  • System audio, at your first meeting: to hear the other people on the
+    call. It records sound only, never your screen.
+  • Notifications: to offer to record when a call starts.
+
+If macOS asks about the keychain, choose Always Allow.
+
+
+Dictating
+---------
+Tap the Right Option key, talk, and tap it again. The text appears where
+your cursor is. You can also hold the key while you talk. You can pick
+another key in Settings.
+
+
+Meetings
+--------
+Click Record now in the Sensen window, or press Shift-Command-M while Sensen
+is in front. Stop when you're done, and the transcript appears.
+
+Please tell people you're recording. In many places the law requires it.
+
+
+Google Calendar (optional)
+--------------------------
+Sensen can name your meetings and offer to record them. Connect Google in
+Settings. Google will warn that it hasn't verified this app: click Advanced,
+then the "Go to" link. Sensen can only read your calendar, never change it.
+
+
+Privacy
+-------
+  • Audio is deleted after 30 days unless you choose to keep it. Transcripts
+    stay until you delete them.
+  • When you name someone in a meeting, Sensen remembers their voice on your
+    Mac only. You can make it forget them in People.
+  • Sensen goes online to download its speech models, to read Google
+    Calendar if you connect it, and to look for updates if you ask it to.
+
+
+Updates
+-------
+"Check for Updates" doesn't work in this beta. You'll get new versions from
+whoever sent you this one.
