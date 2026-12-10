@@ -55,6 +55,10 @@ READER="dist/Sensen.app/Contents/Helpers/sensen"
 READER_ID="com.alexspitz.sensen.reader"
 [[ -x "$READER" ]] || { echo "Build produced no reader at $READER"; exit 1; }
 
+# Debug symbols carry the paths of this Mac, account name included. Out they go,
+# before signing.
+strip -S "$READER" dist/Sensen.app/Contents/MacOS/Sensen
+
 # The identity lives in its own keychain (made by `make cert`) whose key has a
 # prompt-free ACL — signing works from scripts and CI with no dialogs. It shows
 # as "untrusted" in Keychain Access; that is fine: end users see "unidentified
