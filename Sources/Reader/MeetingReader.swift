@@ -203,8 +203,9 @@ struct MeetingReader {
             var transcriptError: String?
             var keepAudio: Bool?
             var event: Event?
+            var title: String?
             enum CodingKeys: String, CodingKey {
-                case id, start, end, event
+                case id, start, end, event, title
                 case durationSeconds = "duration_s"
                 case transcriptStatus = "transcript_status"
                 case transcriptError = "transcript_error"
@@ -221,7 +222,7 @@ struct MeetingReader {
         return Meeting(
             id: id, start: start, end: meta.end.flatMap(Self.parseDate),
             durationSeconds: meta.durationSeconds,
-            title: meta.event?.title ?? title(in: folder, start: start),
+            title: meta.title ?? meta.event?.title ?? title(in: folder, start: start),
             transcriptStatus: meta.transcriptStatus ?? "none",
             transcriptError: meta.transcriptError,
             hasTranscript: hasTranscript,

@@ -33,6 +33,9 @@ final class MeetingTranscriptionQueue {
     /// Called on an arbitrary thread after each meeting.
     var onFinished: (@Sendable (Outcome) -> Void)?
 
+    /// Meeting id and how far along it is, 0 to 1. Arbitrary thread.
+    var onProgress: (@Sendable (String, Double) -> Void)?
+
     private let worker: TranscriptionWorker
     private let engine: SpeechEngine
     private let diarizer: SpeakerDiarizer?
@@ -67,6 +70,7 @@ final class MeetingTranscriptionQueue {
 
     /// The whole job for one meeting. Also used directly by the CLI.
     func transcribe(_ folder: URL) async -> Outcome {
+        let report = { [onProgress] (done: Double) -> Void in onProgress?(folder.lastPathComponent, done) }
         let started = Date()
         var outcome = Outcome(folder: folder, segments: 0, audioSeconds: 0, processingSeconds: 0, error: nil)
         if MeetingStore.readMeta(in: folder)?.transcriptStatus != .pending {
@@ -80,8 +84,11 @@ final class MeetingTranscriptionQueue {
             let channels = try Self.loadChannels(folder.appendingPathComponent(MeetingStore.audioFileName))
             outcome.audioSeconds = Double(channels.me.count) / 16000
 
-            let me = try await MeetingTranscriber.transcribe(channels.me, channel: .me, engine: engine)
-            let themTokens = try await MeetingTranscriber.tokens(channels.them, engine: engine)
+            let me = try await MeetingTranscriber.transcribe(channels.me, channel: .me, engine: engine,
+                progress: { report($0 * 0.45) })
+            let themTokens = try await MeetingTranscriber.tokens(
+                channels.them, engine: engine, progress: { report(0.45 + $0 * 0.45) })
+            report(0.9)
 
             // Who said what on the "them" channel. A failure here costs the
             // labels, never the transcript.

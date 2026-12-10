@@ -10,6 +10,8 @@ struct HistoryEntry: Codable, Identifiable, Equatable {
     /// What the model originally produced, kept whenever corrections, tidying
     /// or a hand edit changed `text`. Optional so old history files still load.
     var rawText: String?
+    /// The app it was dictated into, when there was one.
+    var appBundleID: String?
 
     var wordCount: Int {
         text.split(whereSeparator: { $0 == " " || $0 == "\n" }).count

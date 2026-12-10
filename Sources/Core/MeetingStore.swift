@@ -34,6 +34,8 @@ enum MeetingStore {
         var keepAudio: Bool?
         /// The calendar event this meeting was recorded for, if any.
         var event: MeetingEvent?
+        /// Typed by the user; wins over the event's title.
+        var title: String?
 
         enum CodingKeys: String, CodingKey {
             case schemaVersion = "schema_version"
@@ -45,7 +47,7 @@ enum MeetingStore {
             case transcriptError = "transcript_error"
             case audioDeleted = "audio_deleted"
             case keepAudio = "keep_audio"
-            case event
+            case event, title
         }
     }
 
@@ -151,6 +153,20 @@ enum MeetingStore {
         guard var meta = readMeta(in: folder) else { return false }
         meta.keepAudio = keep ? true : nil
         return (try? writeMeta(meta, in: folder)) != nil
+    }
+
+    /// Renames a meeting. An empty title goes back to the event's, or none.
+    @discardableResult
+    static func setTitle(_ title: String, in folder: URL) -> Bool {
+        guard var meta = readMeta(in: folder) else { return false }
+        let title = title.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        meta.title = title.isEmpty || title == meta.event?.title ? nil : title
+        guard (try? writeMeta(meta, in: folder)) != nil else { return false }
+        // transcript.md carries the title as its heading.
+        if let transcript = readTranscript(in: folder) {
+            try? writeTranscript(transcript, title: Self.title(for: folder), in: folder)
+        }
+        return true
     }
 
     /// Finished meetings whose transcript is not done yet: never queued

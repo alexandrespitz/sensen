@@ -13,7 +13,11 @@ final class AppCoordinator: ObservableObject {
 
     /// One app, one coordinator. The menu bar scene and the hand-managed
     /// dashboard window both need to reach the same instance.
-    static let shared = AppCoordinator()
+    static let shared: AppCoordinator = {
+        // First, so a preview never opens the real history or recordings.
+        _ = UIPreview.section
+        return AppCoordinator()
+    }()
 
     @Published private(set) var phase: RecordingController.Phase = .idle
     @Published private(set) var modelState: TranscriptionWorker.ModelState = .notReady
@@ -29,6 +33,10 @@ final class AppCoordinator: ObservableObject {
     /// Meeting capture: set while a meeting is recording.
     @Published var meetingStartedAt: Date?
     @Published var meetingElapsed: TimeInterval = 0
+    /// The calendar event being recorded, if it has one.
+    @Published var recordingTitle: String?
+    /// Meetings being transcribed, by id: how far along, 0 to 1.
+    @Published var transcribing: [String: Double] = [:]
     /// True while start/stop is in flight (the first start may sit on a prompt).
     @Published private(set) var meetingBusy = false
 
@@ -88,6 +96,8 @@ final class AppCoordinator: ObservableObject {
     @Published var googleError: String?
     /// Meeting window navigation, so a notification can open a meeting.
     @Published var selectedMeetingID: String?
+    @Published var selectedDictationID: UUID?
+    @Published var selectedPersonID: UUID?
     @Published var windowSection: WindowSection = .meetings
     /// Bumped whenever a meeting folder changes, so the window reloads.
     @Published var meetingsVersion = 0
@@ -741,7 +751,7 @@ final class AppCoordinator: ObservableObject {
     /// Writes the whole history to a Markdown file of the user's choosing.
     func exportHistory() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "parakeet-transcripts.md"
+        panel.nameFieldStringValue = "sensen-dictation.md"
         panel.title = "Export Transcripts"
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
@@ -856,6 +866,7 @@ final class AppCoordinator: ObservableObject {
         }
 
         meetingBusy = true
+        recordingTitle = event?.title
         let recorder = meetingRecorder
         recorder.onSilentSystemAudio = { [weak self] in
             Task { @MainActor in
@@ -913,6 +924,7 @@ final class AppCoordinator: ObservableObject {
                 self.meetingsVersion += 1
                 if let finished {
                     self.meetingTranscripts.enqueue(finished.folder)
+                    self.selectedMeetingID = finished.folder.lastPathComponent
                     let minutes = Int(finished.durationSeconds / 60)
                     let seconds = Int(finished.durationSeconds) % 60
                     self.hud.show(.message(String(format: "Meeting saved — %d:%02d", minutes, seconds)),
@@ -927,8 +939,49 @@ final class AppCoordinator: ObservableObject {
         meetingsVersion += 1
     }
 
-    private func meetingTranscribed(_ outcome: MeetingTranscriptionQueue.Outcome) {
+    func renameMeeting(_ id: String, to title: String) {
+        if !MeetingStore.setTitle(title, in: meetingFolder(id)) {
+            hud.show(.message("Couldn't save the new title"), autoHideAfter: 6)
+        }
         meetingsVersion += 1
+    }
+
+    /// To the Trash, so it can be put back.
+    func deleteMeeting(_ id: String) {
+        do {
+            try FileManager.default.trashItem(at: meetingFolder(id), resultingItemURL: nil)
+            if selectedMeetingID == id { selectedMeetingID = nil }
+        } catch {
+            hud.show(.message("Couldn't delete the meeting: \(error.localizedDescription)"), autoHideAfter: 6)
+        }
+        meetingsVersion += 1
+        reloadPeople()
+    }
+
+    func transcribeAgain(_ id: String) {
+        meetingTranscripts.enqueue(meetingFolder(id))
+        meetingsVersion += 1
+    }
+
+    func exportMeeting(_ meeting: MeetingReader.Meeting) {
+        guard let text = try? MeetingReader(root: AppPaths.root).markdown(id: meeting.id) else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = MeetingPage.fileName(meeting)
+        panel.title = "Export Transcript"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try Data(text.utf8).write(to: url, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch {
+            hud.show(.message("Couldn't export: \(error.localizedDescription)"), autoHideAfter: 6)
+        }
+    }
+
+    private func meetingTranscribed(_ outcome: MeetingTranscriptionQueue.Outcome) {
+        transcribing[outcome.folder.lastPathComponent] = nil
+        meetingsVersion += 1
+        // Deleted while it was waiting or being transcribed.
+        guard FileManager.default.fileExists(atPath: outcome.folder.path) else { return }
         if let error = outcome.error {
             hud.show(.message("Meeting transcript failed: \(error)"), autoHideAfter: 6)
         } else {
@@ -955,6 +1008,9 @@ final class AppCoordinator: ObservableObject {
         let recovered = MeetingStore.recoverAbandoned()
         meetingTranscripts.onFinished = { [weak self] outcome in
             Task { @MainActor in self?.meetingTranscribed(outcome) }
+        }
+        meetingTranscripts.onProgress = { [weak self] id, done in
+            Task { @MainActor in self?.transcribing[id] = done }
         }
         for folder in MeetingStore.awaitingTranscription() {
             meetingTranscripts.enqueue(folder)

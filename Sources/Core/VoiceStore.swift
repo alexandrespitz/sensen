@@ -66,10 +66,10 @@ extension MeetingStore {
         return try? d.decode(MeetingTranscriptFile.self, from: data)
     }
 
-    /// The meeting's title: the calendar event's, else its date.
+    /// The meeting's title: the user's, the calendar event's, else its date.
     static func title(for folder: URL) -> String {
         guard let meta = readMeta(in: folder) else { return "Meeting \(folder.lastPathComponent)" }
-        if let title = meta.event?.title, !title.isEmpty { return title }
+        if let title = meta.title ?? meta.event?.title, !title.isEmpty { return title }
         let f = DateFormatter()
         f.dateStyle = .long
         f.timeStyle = .short

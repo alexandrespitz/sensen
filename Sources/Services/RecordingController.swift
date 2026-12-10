@@ -546,7 +546,9 @@ final class RecordingController {
                         duration: output.audioDuration,
                         recovered: job.source == .recovered,
                         confidence: output.confidence,
-                        rawText: finalText == output.text ? nil : output.text))
+                        rawText: finalText == output.text ? nil : output.text,
+                        appBundleID: liveJobIDs.contains(job.id) && job.deliveryMode != "copy"
+                            ? job.frontAppBundleID : nil))
             } catch {
                 job.attemptCount += 1
                 job.lastError = "Could not save to history: \(error.localizedDescription)"

@@ -1,36 +1,31 @@
 import SwiftUI
 
-/// The Sensen window: a sidebar with Meetings first, then Dictation (the
-/// dictation history), People and Settings.
+/// The Sensen window, laid out like a notebook: everything you can open on the
+/// left, the open page on the right.
 struct DashboardView: View {
 
     @ObservedObject var coordinator: AppCoordinator
 
-    private var sections: [WindowSection] {
-        coordinator.meetingsSupported ? WindowSection.allCases : [.dictation, .settings]
-    }
+    @State private var items: [MeetingPage.Item]?
+    @State private var query = ""
+    /// The tab to go back to from Settings.
+    @State private var tab: WindowSection = .meetings
+
+    private var find: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         Group {
             if coordinator.didCompleteOnboarding {
-                NavigationSplitView(columnVisibility: .constant(.all)) {
-                    List(sections, selection: Binding(
-                        get: { coordinator.windowSection },
-                        set: { if let s = $0 { coordinator.windowSection = s } })
-                    ) { section in
-                        Label(section.rawValue, systemImage: Self.symbol(section)).tag(section)
-                    }
-                    .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
-                    // The sidebar is the only way around the window: never hide it.
-                    .toolbar(removing: .sidebarToggle)
-                } detail: {
-                    switch coordinator.windowSection {
-                    case .meetings: MeetingsView(coordinator: coordinator)
-                    case .dictation: HistoryTab(coordinator: coordinator)
-                    case .people: PeopleView(coordinator: coordinator)
-                    case .settings: GeneralTab(coordinator: coordinator)
-                    }
+                HStack(spacing: 0) {
+                    NotebookList(coordinator: coordinator, items: items ?? [], tab: tab, query: $query)
+                        .frame(width: 300)
+                        .background(Look.sidebar)
+                        .overlay(alignment: .trailing) { Rectangle().fill(Look.line).frame(width: 1) }
+                    // The colour also holds the space while meetings load:
+                    // with nothing there the window shrank to its minimum.
+                    ZStack { Look.page; page }
                 }
+                .ignoresSafeArea(edges: .top)
             } else {
                 OnboardingView(coordinator: coordinator)
             }
@@ -38,18 +33,57 @@ struct DashboardView: View {
         .frame(minWidth: 900, minHeight: 600)
         .onAppear {
             coordinator.refreshPending()
-            if !sections.contains(coordinator.windowSection) { coordinator.windowSection = sections[0] }
+            coordinator.checkNotifications()
+            coordinator.reloadPeople()
+            if !coordinator.meetingsSupported, coordinator.windowSection != .settings { coordinator.windowSection = .dictation }
+            if coordinator.windowSection != .settings { tab = coordinator.windowSection }
         }
+        .onChange(of: coordinator.windowSection) { _, section in if section != .settings { tab = section } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            coordinator.checkNotifications()
+        }
+        .task(id: coordinator.meetingsVersion) { await load() }
     }
 
-    private static func symbol(_ section: WindowSection) -> String {
-        switch section {
-        case .meetings: return "person.2.wave.2"
-        case .dictation: return "text.bubble"
-        case .people: return "person.crop.circle"
-        case .settings: return "gearshape"
+    private func load() async {
+        let root = AppPaths.root
+        items = await Task.detached(priority: .userInitiated) {
+            // The same reader the `sensen` tool uses: the window shows exactly
+            // what those tools see.
+            let reader = MeetingReader(root: root)
+            return reader.list().map {
+                MeetingPage.Item(meeting: $0, turns: MeetingPage.turns((try? reader.segments(id: $0.id)) ?? []))
+            }
+        }.value
+    }
+
+    @ViewBuilder private var page: some View {
+        switch coordinator.windowSection {
+        case .meetings:
+            if let item = coordinator.openMeeting(in: items ?? []) {
+                MeetingDetailView(coordinator: coordinator, item: item, find: find).id(item.id)
+            } else if items != nil {
+                EmptyPage(title: "No recordings yet", detail: "Meetings you record are written down here, on this Mac only.") {}
+            }
+        case .dictation: DictationPage(coordinator: coordinator)
+        case .people: PersonPage(coordinator: coordinator, items: items ?? [])
+        case .settings: GeneralTab(coordinator: coordinator)
         }
     }
+}
+
+extension AppCoordinator {
+    /// How I appear on invitations, in lower case.
+    var myNames: Set<String> {
+        Set((googleAccounts.map(\.email) + [NSFullUserName()]).map { $0.lowercased() }.filter { !$0.isEmpty })
+    }
+
+    // What's open on the right: the chosen one, else the newest.
+    func openMeeting(in items: [MeetingPage.Item]) -> MeetingPage.Item? {
+        items.first { $0.id == selectedMeetingID } ?? items.first
+    }
+    var openDictation: HistoryEntry? { history.first { $0.id == selectedDictationID } ?? history.first }
+    var openPerson: VoicePerson? { people.first { $0.id == selectedPersonID } ?? people.first }
 }
 
 // MARK: - Shared bits
@@ -63,7 +97,7 @@ struct SectionCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                 if let subtitle {
                     Text(subtitle)
                         .font(.system(size: 11))
@@ -76,10 +110,7 @@ struct SectionCard<Content: View>: View {
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.primary.opacity(0.07), lineWidth: 1))
+                .fill(Look.sidebar))
     }
 }
 

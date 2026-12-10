@@ -19,6 +19,9 @@ struct SensenApp: App {
         }
         .menuBarExtraStyle(.menu)
         .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { coordinator.showSettings() }.keyboardShortcut(",")
+            }
             CommandMenu("Meeting") {
                 // Fixed title and always on: SwiftUI doesn't refresh this item
                 // when a recording starts. toggleMeeting checks the state.
@@ -42,7 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // folder, with no hotkey, microphone, calendar or Keychain.
             NSApp.setActivationPolicy(.regular)
             MainActor.assumeIsolated {
+                let env = ProcessInfo.processInfo.environment
                 AppCoordinator.shared.windowSection = section
+                AppCoordinator.shared.selectedMeetingID = env["SENSEN_UI_PREVIEW_MEETING"]
+                NSApp.appearance = env["SENSEN_UI_PREVIEW_LOOK"].flatMap {
+                    NSAppearance(named: $0 == "light" ? .aqua : .darkAqua)
+                }
                 UIPreview.fill(AppCoordinator.shared)
                 DashboardWindowController.shared.show()
                 // SENSEN_UI_PREVIEW_THEN=Meetings switches page after 2 s, to
@@ -123,13 +131,15 @@ enum UIPreview {
                 conferenceURL: link ? URL(string: "https://meet.google.com/abc-defg-hij") : nil)
         }
         if state != "quiet" {
-            c.show([event("Weekly planning", in: -5, link: true), event("Coffee with Dana", in: 40, link: false),
+            c.show([event("Weekly planning", in: 12, link: true), event("Coffee with Dana", in: 40, link: false),
                     event("Quarterly roadmap review with the whole product and design team", in: 90, link: true)])
         }
         c.notificationsBlocked = state == "blocked"
+        if state == "transcribing" { c.transcribing = Dictionary(uniqueKeysWithValues: MeetingReader(root: AppPaths.root).list().map { ($0.id, 0.4) }) }
         if state == "recording" {
             c.meetingStartedAt = Date().addingTimeInterval(-754)
             c.meetingElapsed = 754
+            c.recordingTitle = "Weekly planning"
         }
         #endif
     }
@@ -162,13 +172,16 @@ final class DashboardWindowController {
         window.title = "Sensen"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 1000, height: 680))
+        window.setContentSize(NSSize(width: 1080, height: 720))
         window.center()
 
         self.window = window
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        // Opening the window shouldn't put the cursor in the search field.
+        DispatchQueue.main.async { window.makeFirstResponder(nil) }
         AppCoordinator.shared.refreshPending()
     }
 }

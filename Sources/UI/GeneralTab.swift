@@ -8,6 +8,7 @@ struct GeneralTab: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Text("Settings").font(.system(size: 28, weight: .bold)).foregroundStyle(Look.text).padding(.bottom, 4)
                 statusCard
                 permissionsCard
                 hotkeyCard
@@ -20,7 +21,9 @@ struct GeneralTab: View {
                 }
                 aboutCard
             }
-            .padding(20)
+            .padding(.top, 48)
+            .padding(.bottom, 40)
+            .column()
         }
         .onAppear { coordinator.refreshInputDevices() }
     }

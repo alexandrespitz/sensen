@@ -88,6 +88,7 @@ file size, not the header, when a meeting may still be in `inflight/`.
 | `transcript_error`  | string, optional| why it failed, only with `failed`                      |
 | `audio_deleted`     | bool, optional  | `true` once retention removed `audio.wav`              |
 | `keep_audio`        | bool, optional  | `true` = pinned "Keep audio"; retention skips it       |
+| `title`             | string, optional| typed by the user; wins over `event.title`             |
 | `event`             | object, optional| the calendar event it was recorded for (below)         |
 
 Status moves: anything → `pending`; `pending` → `done` or `failed`.

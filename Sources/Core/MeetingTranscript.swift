@@ -232,9 +232,10 @@ enum MeetingTranscriber {
         _ samples: [Float],
         channel: MeetingChannel,
         engine: SpeechEngine,
-        between: () async -> Void = {}
+        between: () async -> Void = {},
+        progress: (Double) -> Void = { _ in }
     ) async throws -> [TranscriptSegment] {
-        let tokens = try await tokens(samples, engine: engine, between: between)
+        let tokens = try await tokens(samples, engine: engine, between: between, progress: progress)
         return SegmentBuilder.segments(from: tokens, channel: channel)
     }
 
@@ -243,10 +244,13 @@ enum MeetingTranscriber {
     static func tokens(
         _ samples: [Float],
         engine: SpeechEngine,
-        between: () async -> Void = {}
+        between: () async -> Void = {},
+        progress: (Double) -> Void = { _ in }
     ) async throws -> [TimedToken] {
         var tokens: [TimedToken] = []
-        for window in MeetingChunker.windows(for: samples) {
+        let windows = MeetingChunker.windows(for: samples)
+        for (i, window) in windows.enumerated() {
+            progress(Double(i) / Double(windows.count))
             let audio = samples[window.audio]
             guard !MeetingChunker.isSilent(audio) else { continue }
             await between()
