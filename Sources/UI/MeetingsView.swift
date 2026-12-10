@@ -92,7 +92,15 @@ private struct MeetingStartBar: View {
             if !coordinator.permissions.microphone.isGranted, UIPreview.section == nil {
                 note("Sensen needs the microphone to record. Allow it in Settings.", button: "Open Settings")
             }
+            if coordinator.notificationsBlocked, coordinator.offerToRecordCalls {
+                note("Notifications are off, so Sensen can't offer to record your calls.", button: "Turn On…",
+                     action: coordinator.openNotificationSettings)
+            }
             upcoming
+        }
+        .onAppear(perform: coordinator.checkNotifications)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            coordinator.checkNotifications()
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
@@ -131,10 +139,10 @@ private struct MeetingStartBar: View {
         }
     }
 
-    private func note(_ text: String, button: String) -> some View {
+    private func note(_ text: String, button: String, action: (() -> Void)? = nil) -> some View {
         HStack(spacing: 8) {
             Text(text).lineLimit(1).foregroundStyle(.secondary)
-            Button(button) { coordinator.showSettings() }.buttonStyle(.link)
+            Button(button) { action?() ?? coordinator.showSettings() }.buttonStyle(.link)
         }
         .font(.system(size: 12))
     }

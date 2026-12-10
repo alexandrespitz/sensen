@@ -50,6 +50,22 @@ final class CalendarMeetingTests: XCTestCase {
         XCTAssertNil(MeetingLink.find(url: nil, location: "Café downstairs", notes: "Bring the slides"))
     }
 
+    /// Call links as people write them in an event's location.
+    func testFindsALinkInTheLocationHoweverItIsWritten() {
+        let meet = "https://meet.google.com/abc-defg-hij"
+        for text in [meet, "meet.google.com/abc-defg-hij", "Google Meet: meet.google.com/abc-defg-hij (PIN 123)",
+                     "Link:meet.google.com/abc-defg-hij", "<\(meet)>", "School office\n\(meet).",
+                     "https://www.google.com/url?q=\(meet)&sa=D"] {
+            XCTAssertEqual(MeetingLink.find(url: nil, location: text, notes: nil)?.absoluteString, meet, text)
+        }
+        func find(_ t: String) -> String? { MeetingLink.find(url: nil, location: t, notes: nil)?.absoluteString }
+        XCTAssertEqual(find("us02web.zoom.us/j/123?pwd=x"), "https://us02web.zoom.us/j/123?pwd=x")
+        XCTAssertEqual(find("https://us02web.zoom.us/s/123"), "https://us02web.zoom.us/s/123")
+        XCTAssertEqual(find("https://g.co/meet/leo"), "https://g.co/meet/leo")
+        XCTAssertNil(find("https://www.google.com/url?q=https://example.com"))
+        XCTAssertNil(find("Leo's school: meet at the front door"))
+    }
+
     // MARK: - Picking the event
 
     private let now = Date(timeIntervalSince1970: 1_800_000_000)

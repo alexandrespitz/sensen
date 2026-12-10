@@ -81,11 +81,28 @@ enum MeetingLink {
     }
 
     static func find(url: URL?, location: String?, notes: String?) -> URL? {
-        if let url, service(of: url) != nil { return url }
+        if let url, let call = callLink(url) { return call }
         for text in [location, notes].compactMap({ $0 }) {
-            if let found = links(in: text).first(where: { service(of: $0) != nil }) { return found }
+            if let found = links(in: text).lazy.compactMap(callLink).first { return found }
         }
         return nil
+    }
+
+    /// The call a link leads to: the link itself, or the one inside Google's
+    /// redirect (`google.com/url?q=…`). Always https: a location typed as
+    /// "meet.google.com/abc-defg-hij" is detected as plain http.
+    private static func callLink(_ url: URL) -> URL? {
+        var url = url
+        if let host = url.host?.lowercased(), host == "google.com" || host == "www.google.com", url.path == "/url",
+           let target = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+            .first(where: { $0.name == "q" || $0.name == "url" })?.value.flatMap(URL.init(string:)) {
+            url = target
+        }
+        guard service(of: url) != nil else { return nil }
+        guard url.scheme?.lowercased() == "http",
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        parts.scheme = "https"
+        return parts.url ?? url
     }
 
     /// Which service a URL joins, or nil if it isn't a meeting link.
@@ -96,13 +113,14 @@ enum MeetingLink {
         guard scheme == "https" || scheme == "http" else { return nil }
         func on(_ domain: String) -> Bool { host == domain || host.hasSuffix("." + domain) }
         if on("zoom.us") || on("zoomgov.com") {
-            return path.hasPrefix("/j/") || path.hasPrefix("/my/") || path.hasPrefix("/w/")
+            return path.hasPrefix("/j/") || path.hasPrefix("/my/") || path.hasPrefix("/w/") || path.hasPrefix("/s/")
                 || path.contains("/wc/join/") ? .zoom : nil
         }
         if host == "meet.google.com" {
             // A meeting code like abc-defg-hij, or a lookup link.
             return path.count > 1 && !path.hasPrefix("/_meet") ? .meet : nil
         }
+        if host == "g.co" { return path.hasPrefix("/meet/") && path.count > 6 ? .meet : nil }
         if on("teams.microsoft.com") || on("teams.live.com") {
             return path.contains("meetup-join") || path.hasPrefix("/meet/") || path.hasPrefix("/l/meet") ? .teams : nil
         }
@@ -117,6 +135,8 @@ enum MeetingLink {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
             return []
         }
+        // "Link:meet.google.com/…" reads as one odd word without the space.
+        let text = text.replacingOccurrences(of: #":(?=[A-Za-z])"#, with: ": ", options: .regularExpression)
         let range = NSRange(text.startIndex..., in: text)
         return detector.matches(in: text, range: range).compactMap { $0.url }
     }

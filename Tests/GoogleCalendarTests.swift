@@ -234,6 +234,20 @@ final class GoogleCalendarTests: XCTestCase {
         XCTAssertNil(EventPicker.current(events, now: at("2026-12-09T21:30:00Z")))
     }
 
+    /// A Meet link that is only in the location, as someone typed it. The
+    /// log line that helps explain a miss says which fields exist, not more.
+    @MainActor
+    func testAMeetLinkInTheLocationIsFound() throws {
+        let json = """
+            {"items":[{"id":"t1","summary":"Teacher call","location":"meet.google.com/abc-defg-hij",
+              "start":{"dateTime":"2026-12-09T15:00:00-05:00"},"end":{"dateTime":"2026-12-09T15:30:00-05:00"}}]}
+            """
+        let event = try XCTUnwrap(
+            GoogleCalendarAPI.events(from: Data(json.utf8), calendar: calendar, accountEmail: "a@example.com").events.first)
+        XCTAssertNil(event.conferenceURL)
+        XCTAssertEqual(event.link?.absoluteString, "https://meet.google.com/abc-defg-hij")
+    }
+
     func testMemorySecretStore() throws {
         let store = MemorySecretStore()
         try store.write("a", account: "x")

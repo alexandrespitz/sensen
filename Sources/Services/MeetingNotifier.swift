@@ -41,9 +41,16 @@ final class MeetingNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func offerToRecord(title: String?, app: String?) {
+    /// True when macOS has been told not to show Sensen's notifications.
+    func isBlocked() async -> Bool {
+        await center.notificationSettings().authorizationStatus == .denied
+    }
+
+    /// `blocked` runs on the main actor when macOS won't show the offer, so
+    /// it is never dropped without a trace.
+    func offerToRecord(title: String?, app: String?, blocked: @escaping @MainActor () -> Void) {
         Task {
-            guard await authorized() else { return }
+            guard await authorized() else { return await blocked() }
             let content = UNMutableNotificationContent()
             content.title = "Record \(title ?? "this meeting")?"
             content.body = app.map { "\($0) is using the microphone. Sensen won't record unless you say so." }

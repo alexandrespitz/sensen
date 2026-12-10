@@ -126,6 +126,7 @@ enum UIPreview {
             c.show([event("Weekly planning", in: -5, link: true), event("Coffee with Dana", in: 40, link: false),
                     event("Quarterly roadmap review with the whole product and design team", in: 90, link: true)])
         }
+        c.notificationsBlocked = state == "blocked"
         if state == "recording" {
             c.meetingStartedAt = Date().addingTimeInterval(-754)
             c.meetingElapsed = 754

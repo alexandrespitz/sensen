@@ -78,6 +78,9 @@ final class AppCoordinator: ObservableObject {
     let google = UIPreview.section != nil ? GoogleAccounts(secrets: MemorySecretStore()) : GoogleAccounts()
     var googleTimer: Timer?
     var googleEvents: [CalendarEvent] = []
+    var loggedEventFields: [String] = []
+    /// macOS is set not to show Sensen's notifications, so no record offers.
+    @Published var notificationsBlocked = false
     @Published var googleAccounts: [GoogleAccount] = []
     /// Account email → why its events couldn't be read.
     @Published var googleProblems: [String: String] = [:]
@@ -163,7 +166,7 @@ final class AppCoordinator: ObservableObject {
     private let tap = EventTapService()
     private let controller: RecordingController
     private let recovery: RecoveryManager
-    private let hud = HUDPanelController()
+    let hud = HUDPanelController()
     private let preview: PreviewEngine
     private let gazeFollow = GazeFollowService()
     private let highlight = HighlightPanelController()

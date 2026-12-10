@@ -107,6 +107,7 @@ extension AppCoordinator {
             Log.info("Google: \(google.accounts.count) account(s), \(enabled) calendar(s) read, "
                 + "\(result.events.count) event(s) in the next 3 days, "
                 + Self.linkSummary(result.events))
+            logEventFields(result.events)
             for (email, problem) in result.problems { Log.error("Google: \(email): \(problem)") }
             googleAccounts = google.accounts
             refreshCalendar()
@@ -211,7 +212,26 @@ extension AppCoordinator {
         let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
             .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
         Log.info("Mic in use by \(names); offering to record")
-        notifier.offerToRecord(title: attachableEvent?.title, app: app)
+        let title = attachableEvent?.title
+        notifier.offerToRecord(title: title, app: app) { [weak self] in
+            Log.info("Notifications are off for Sensen; showing the offer on screen instead")
+            self?.notificationsBlocked = true
+            self?.hud.show(
+                .message("\(title ?? "A call") is on. To record it, click Start Meeting in Sensen's menu or window."),
+                autoHideAfter: 12)
+        }
+    }
+
+    func checkNotifications() {
+        guard UIPreview.section == nil else { return }
+        Task { @MainActor in notificationsBlocked = await notifier.isBlocked() }
+    }
+
+    func openNotificationSettings() {
+        let id = Bundle.main.bundleIdentifier ?? ""
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     // MARK: - Window
@@ -220,6 +240,27 @@ extension AppCoordinator {
         windowSection = .meetings
         selectedMeetingID = id
         DashboardWindowController.shared.show()
+    }
+
+    /// For "why wasn't my meeting picked up": today's events as times and
+    /// which fields hold something, once each time they change. Never what
+    /// the fields say.
+    private func logEventFields(_ events: [CalendarEvent]) {
+        let lines = events.filter { Calendar.current.isDateInToday($0.start) }.map(Self.fieldSummary)
+        guard lines != loggedEventFields else { return }
+        loggedEventFields = lines
+        for line in lines { Log.info("Google event \(line)") }
+    }
+
+    static func fieldSummary(_ e: CalendarEvent) -> String {
+        func has(_ s: String?) -> String { s?.isEmpty == false ? "yes" : "no" }
+        let from = e.conferenceURL != nil ? "conference data"
+            : MeetingLink.find(url: nil, location: e.location, notes: nil) != nil ? "location"
+            : MeetingLink.find(url: nil, location: nil, notes: e.notes) != nil ? "description" : "none"
+        let f = ISO8601DateFormatter()
+        return "\(f.string(from: e.start))–\(f.string(from: e.end)): location \(has(e.location)), "
+            + "description \(has(e.notes)), conference \(e.conferenceURL == nil ? "no" : "yes"), "
+            + "all-day \(e.isAllDay ? "yes" : "no"), declined \(e.declined ? "yes" : "no"), link from \(from)"
     }
 
     /// Where each event's call link came from, as counts: no titles, no URLs.
