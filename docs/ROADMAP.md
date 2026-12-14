@@ -17,7 +17,6 @@
   both, and needs the privacy policy and homepage live on sensen.app.
 - **Privacy policy on sensen.app**, for Google's verification and for
   people deciding whether to trust Sensen.
-- **GridCARE's OK** before sharing.
 - **Rename the GitHub repository to `sensen`.**
 - **Download button → the direct DMG** for the first non-beta release.
 
