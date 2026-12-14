@@ -3,7 +3,7 @@ import XCTest
 final class CallAppsTests: XCTestCase {
 
     func testCallAppsAlwaysOffer() {
-        for id in CallApps.callApps + ["us.zoom.xos.helper", "com.microsoft.teams2.helper"] {
+        for id in CallApps.callApps + ["us.zoom.xos", "us.zoom.xos.helper", "us.zoom.aomhost", "us.zoom.CptHost", "com.microsoft.teams2.helper"] {
             XCTAssertTrue(CallApps.shouldOffer(bundleID: id, calendarEventIsOn: false), id)
         }
     }
@@ -27,7 +27,7 @@ final class CallAppsTests: XCTestCase {
 
     func testEverythingElseNever() {
         for id in ["com.anthropic.claudefordesktop", "com.anthropic.claudefordesktop.helper", "com.openai.chat",
-                   "com.apple.VoiceMemos", "com.superwhisper.macos", "com.google.ChromeLookalike", "us.zoom.xosx", ""] {
+                   "com.apple.VoiceMemos", "com.superwhisper.macos", "com.google.ChromeLookalike", "us.zoomx", "us.zoom2.app", ""] {
             XCTAssertFalse(CallApps.shouldOffer(bundleID: id, calendarEventIsOn: true), id)
         }
         XCTAssertFalse(CallApps.shouldOffer(bundleID: nil, calendarEventIsOn: true))

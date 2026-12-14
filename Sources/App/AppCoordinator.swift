@@ -78,6 +78,10 @@ final class AppCoordinator: ObservableObject {
     @Published var attachableEvent: CalendarEvent?
     /// The next few meetings today, for the Meetings page.
     @Published var todayEvents: [CalendarEvent] = []
+    /// Every event read from the calendars, for the meeting-start notification.
+    var calendarEvents: [CalendarEvent] = []
+    /// Meetings already announced as starting (MeetingStartAlert.key).
+    var announcedMeetingStarts: Set<String> = []
     let calendarService = CalendarService()
     let notifier = MeetingNotifier()
     var micMonitor: AnyObject?
@@ -891,6 +895,7 @@ final class AppCoordinator: ObservableObject {
                 switch result {
                 case .success(let session):
                     self.notifier.withdrawRecordOffer()
+                    self.notifier.withdrawMeetingStart()
                     self.meetingStartedAt = session.start
                     self.meetingElapsed = 0
                     self.meetingTimer?.invalidate()

@@ -20,6 +20,12 @@ extension AppCoordinator {
             self.startMeeting(event: self.attachableEvent?.meetingEvent)
         }
         notifier.onOpenMeeting = { [weak self] id in self?.openMeeting(id) }
+        notifier.onJoinAndRecord = { [weak self] key in
+            guard let self else { return }
+            let event = self.calendarEvents.first { MeetingStartAlert.key($0) == key }
+            Log.info("Join & Record from the meeting-start notification (event \(event == nil ? "gone" : "found"))")
+            if let event { self.joinAndRecord(event) }
+        }
         calendarService.onChange = { [weak self] in self?.refreshCalendar() }
         calendarAccess = calendarService.access
         googleAccounts = google.accounts
@@ -85,6 +91,26 @@ extension AppCoordinator {
         upcomingEvent = EventPicker.pick(events, now: now)
         attachableEvent = EventPicker.current(events, now: now)
         todayEvents = EventPicker.today(events, now: now)
+        calendarEvents = events
+        announceMeetingStart(events, now: now)
+    }
+
+    /// Like Granola: when a meeting with a call link is about to start, a
+    /// notification with a Join & Record button. Nothing starts on its own.
+    private func announceMeetingStart(_ events: [CalendarEvent], now: Date) {
+        guard UIPreview.section == nil else { return }
+        let due = MeetingStartAlert.due(events, now: now, announced: announcedMeetingStarts)
+        guard let event = due.first else { return }
+        announcedMeetingStarts.formUnion(due.map(MeetingStartAlert.key))
+        guard offerToRecordCalls, !isInMeeting, !meetingBusy else { return }
+        Log.info("Meeting with a call link is starting; offering Join & Record")
+        let title = event.title
+        notifier.offerMeetingStart(title: title, key: MeetingStartAlert.key(event)) { [weak self] in
+            self?.notificationsBlocked = true
+            self?.hud.show(
+                .message("\(title) is starting. To join and record it, click Join & Record in Sensen's menu."),
+                autoHideAfter: 12)
+        }
     }
 
     // MARK: - Google
