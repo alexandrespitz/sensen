@@ -9,9 +9,15 @@ final class MeetingNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let recordCategory = "sensen.record-offer"
     static let recordAction = "sensen.record"
     static let speakerCategory = "sensen.unknown-speaker"
+    static let meetingStartCategory = "sensen.meeting-start"
+    static let joinAction = "sensen.join-and-record"
+    private static let meetingStartID = "sensen.meeting-start"
 
     /// The user clicked the Record button on a record offer.
     var onRecord: (() -> Void)?
+    /// The user clicked Join & Record on a meeting-start notification;
+    /// carries the event's MeetingStartAlert key.
+    var onJoinAndRecord: ((String) -> Void)?
     /// The user clicked a "Who is this?" notification; carries the meeting id.
     var onOpenMeeting: ((String) -> Void)?
 
@@ -23,7 +29,9 @@ final class MeetingNotifier: NSObject, UNUserNotificationCenterDelegate {
         configured = true
         center.delegate = self
         let record = UNNotificationAction(identifier: Self.recordAction, title: "Record", options: [.foreground])
+        let join = UNNotificationAction(identifier: Self.joinAction, title: "Join & Record", options: [.foreground])
         center.setNotificationCategories([
+            UNNotificationCategory(identifier: Self.meetingStartCategory, actions: [join], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.recordCategory, actions: [record], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.speakerCategory, actions: [], intentIdentifiers: []),
         ])
@@ -56,10 +64,31 @@ final class MeetingNotifier: NSObject, UNUserNotificationCenterDelegate {
             content.body = app.map { "\($0) is using the microphone. Sensen won't record unless you say so." }
                 ?? "Another app is using the microphone. Sensen won't record unless you say so."
             content.categoryIdentifier = Self.recordCategory
-            // One offer at a time: a new one replaces the last.
+            // One offer at a time: a new one replaces the last, and the call
+            // being on makes a "meeting is starting" one out of date.
+            withdrawMeetingStart()
             let request = UNNotificationRequest(identifier: "sensen.record-offer", content: content, trigger: nil)
             try? await center.add(request)
         }
+    }
+
+    /// "<Meeting> is starting" with a Join & Record button.
+    func offerMeetingStart(title: String, key: String, blocked: @escaping @MainActor () -> Void) {
+        Task {
+            guard await authorized() else { return await blocked() }
+            let content = UNMutableNotificationContent()
+            content.title = "\(title) is starting"
+            content.body = "Join the call and record it with Sensen. Nothing records unless you click Join & Record."
+            content.categoryIdentifier = Self.meetingStartCategory
+            content.userInfo = ["event": key]
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: Self.meetingStartID, content: content, trigger: nil)
+            try? await center.add(request)
+        }
+    }
+
+    func withdrawMeetingStart() {
+        center.removeDeliveredNotifications(withIdentifiers: [Self.meetingStartID])
     }
 
     func withdrawRecordOffer() {
@@ -98,6 +127,10 @@ final class MeetingNotifier: NSObject, UNUserNotificationCenterDelegate {
             // itself or dismissing it does nothing.
             guard response.actionIdentifier == Self.recordAction else { return }
             await MainActor.run { onRecord?() }
+        case Self.meetingStartCategory:
+            guard response.actionIdentifier == Self.joinAction,
+                  let key = content.userInfo["event"] as? String else { return }
+            await MainActor.run { onJoinAndRecord?(key) }
         case Self.speakerCategory:
             if let id = content.userInfo["meeting"] as? String {
                 await MainActor.run { onOpenMeeting?(id) }

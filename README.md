@@ -103,8 +103,9 @@ System Settings → Privacy & Security → Screen & System Audio Recording.
 Connect a calendar in Settings and the menu shows your next meeting with a
 **Join & Record** button that opens its Zoom, Meet, Teams or Webex link and
 starts recording; the recording takes the event's title and attendees. When
-another app starts using the mic, Sensen offers to record with a
-notification. It never starts on its own.
+a meeting with a call link is about to start, a notification offers the same
+**Join & Record**, and when another app starts using the mic, Sensen offers
+to record with a notification. It never starts on its own.
 
 **Google Calendar.** Click **Sign In with Google…** and sign in in your
 browser; repeat for each Google account (personal, work…). Each account lists

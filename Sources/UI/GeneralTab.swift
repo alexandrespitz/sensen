@@ -547,8 +547,9 @@ struct GeneralTab: View {
             Toggle(isOn: $coordinator.offerToRecordCalls) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Offer to record when a call starts")
-                    Text("When another app starts using the microphone, Sensen shows a notification with a "
-                         + "Record button. It never starts recording on its own.")
+                    Text("When a calendar meeting with a call link is starting, or another app starts using "
+                         + "the microphone, Sensen shows a notification with a Join & Record or Record button. "
+                         + "It never starts recording on its own.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

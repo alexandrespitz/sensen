@@ -9,7 +9,7 @@ enum CallApps {
 
     /// Matched against the app's bundle ID and its helpers' (`<id>.helper`…).
     static let callApps: [String] = [
-        "us.zoom.xos",                       // Zoom
+        "us.zoom",                           // Zoom and its helpers (us.zoom.xos, .aomhost, .CptHost)
         "com.microsoft.teams", "com.microsoft.teams2",
         "com.cisco.webexmeetingsapp", "Cisco-Systems.Spark",  // Webex
         "com.apple.FaceTime",
