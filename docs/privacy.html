@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensen privacy policy</title>
+<meta name="claude:search" content="Privacy policy for Sensen, a free open-source Mac app for on-device dictation and meeting transcripts. A plain reading page that lists what data the app handles, where it is stored, which network connections it makes, and how Google Calendar access works.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--ink:light-dark(#1c1c1e,#f0efec);--soft:light-dark(#5f5f64,#a5a5aa);--line:light-dark(#e4e2dc,#383836);--link:light-dark(#2f5bc7,#8faef7);--teal:light-dark(#1f7480,#5cc3c3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:40px max(5vw,16px) 80px}
+a{color:var(--link)}
+header{display:flex;align-items:center;gap:10px;margin-bottom:36px}
+header a{color:var(--ink);text-decoration:none;font-weight:700;font-size:19px;display:flex;align-items:center;gap:10px}
+header svg{width:30px;height:30px}
+h1{font-size:clamp(32px,5vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-size:21px;margin:36px 0 8px;letter-spacing:-.01em}
+p,li{color:var(--ink)}
+.soft{color:var(--soft)}
+ul{padding-left:22px}
+li{margin-bottom:6px}
+.box{border-left:4px solid var(--teal);padding:4px 0 4px 18px;margin:24px 0;font-size:18px}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.88em;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<header><a href="index.html"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2fb0ad"/><stop offset="1" stop-color="#175c78"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#g)"/><rect x="24" y="12" width="16" height="27" rx="8" fill="#fff"/><path d="M17 31a15 15 0 0 0 30 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M32 46v7M25 53h14" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>Sensen</a></header>
+
+<h1>Privacy policy</h1>
+<p class="soft">Last updated 14 December 2026. Applies to the Sensen app for macOS, version 2.0 and later.</p>
+
+<p class="box">Sensen turns your speech into text on your own Mac. Your audio, transcripts and voice data are never sent to us or anyone else. We don't run any servers that receive your data, and the app has no analytics, crash reporting or account.</p>
+
+<h2>What Sensen stores, and where</h2>
+<p>Everything below lives only on your Mac, in <code>~/Library/Application Support/Sensen/</code>, readable only by your user account and excluded from Time Machine backups.</p>
+<ul>
+  <li><b>Audio recordings</b> of dictations and meetings. Meeting audio is deleted 30 days after recording, unless you choose to keep a meeting's audio. Dictation audio is deleted after it is transcribed, unless you turn on "Keep my dictation audio."</li>
+  <li><b>Transcripts</b> of dictations and meetings, kept until you delete them.</li>
+  <li><b>Voice signatures</b>: numeric summaries of the voices you name, so Sensen can label speakers next time. You can forget any person's voice from the People page, which deletes their signatures.</li>
+  <li><b>Calendar details</b> for meetings you record: title, attendees and meeting link, saved with that meeting.</li>
+  <li><b>Your vocabulary</b>: words and correction rules you add or that Sensen learns from your edits.</li>
+</ul>
+<p>You can delete any of it in the app, or by deleting the folder.</p>
+
+<h2>Network connections</h2>
+<p>Sensen makes only these connections, and none of them carry your audio, transcripts or voices:</p>
+<ul>
+  <li><b>Hugging Face</b>, to download the speech model and the speaker model the first time they're needed. The files are checked against fingerprints written into the app.</li>
+  <li><b>Google</b>, only if you connect a Google account (see below).</li>
+  <li><b>GitHub</b>, only when you choose Check for Updates, to look up the latest version.</li>
+</ul>
+<p>These services see the ordinary information any web request carries, such as your IP address, under their own privacy policies.</p>
+
+<h2>Google Calendar</h2>
+<p>Connecting Google Calendar is optional. If you do, Sensen asks Google for read-only access to your calendar list and events (<code>calendar.calendarlist.readonly</code> and <code>calendar.events.readonly</code>), plus your email address to show which account is connected.</p>
+<ul>
+  <li>Sensen reads events for today and the next two days, to name the meetings you record and offer Join &amp; Record. It never creates, changes or deletes events.</li>
+  <li>Your Google sign-in token is stored in your Mac's Keychain. Calendar data goes straight from Google to your Mac and is not sent anywhere else.</li>
+  <li>Sensen does not use Google data for advertising, does not sell or transfer it, and does not use it to train AI models. Its use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
+  <li>You can disconnect in Sensen's settings, or revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+</ul>
+
+<h2>Optional features that stay on your Mac</h2>
+<p>If you turn on dictation tidy-up, Sensen uses Apple Intelligence's on-device model. If you connect Sensen to Claude or another AI app through its MCP tool, that app can read your transcripts when you ask it to, and what it does with them is governed by that app's own policy.</p>
+
+<h2>Recording other people</h2>
+<p>Laws on recording conversations differ by place, and some require everyone's consent. Tell people when you record a meeting.</p>
+
+<h2>Children</h2>
+<p>Sensen is not directed at children under 13 and collects nothing from anyone.</p>
+
+<h2>Changes and contact</h2>
+<p>If this policy changes, the new version will be posted here with a new date. Sensen is open source, so you can check every claim above in the <a href="https://github.com/alexandrespitz/sensen">source code</a>. Questions go to the <a href="https://github.com/alexandrespitz/sensen/issues">project's issue tracker</a>.</p>
+</main>
+</body>
+</html>
