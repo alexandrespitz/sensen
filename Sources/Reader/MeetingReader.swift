@@ -279,9 +279,14 @@ struct MeetingReader {
         return String(format: "%02d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
     }
 
+    /// A "them" line nobody could be given (SegmentBuilder.unsureCluster;
+    /// this target is built without the app's code).
+    static let unsureCluster = "S?"
+
     /// The speaker's name when the transcript has one, else Me / Them.
     static func label(_ segment: Segment) -> String {
         if let name = segment.speaker, !name.isEmpty { return name }
+        if segment.cluster == unsureCluster { return "Speaker ?" }
         if let cluster = segment.cluster, let n = Int(cluster.dropFirst()) { return "Speaker \(n)" }
         return label(segment.channel)
     }

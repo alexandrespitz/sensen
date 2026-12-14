@@ -22,6 +22,12 @@ extension AppCoordinator {
         changeVoices { try VoiceLibrary.assign(cluster: cluster, in: folder, to: target) }
     }
 
+    /// Names the "Speaker ?" lines of one stretch of a meeting.
+    func nameUnsureLines(inMeeting id: String, from: Double, to: Double, as name: String) {
+        let folder = meetingFolder(id)
+        changeVoices { try MeetingStore.nameUnsureLines(from: from, to: to, as: name, in: folder) }
+    }
+
     func renamePerson(_ id: UUID, to name: String) {
         changeVoices { try VoiceLibrary.rename(id, to: name) }
     }

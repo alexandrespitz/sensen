@@ -76,6 +76,52 @@ extension MeetingStore {
         return "Meeting — \(f.string(from: meta.start))"
     }
 
+    static let timelineFileName = "timeline.json"
+
+    static func readTimeline(in folder: URL) -> MeetingTimeline? {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(timelineFileName)) else { return nil }
+        return try? JSONDecoder().decode(MeetingTimeline.self, from: data)
+    }
+
+    static func writeTimeline(_ timeline: MeetingTimeline, in folder: URL) throws {
+        let url = folder.appendingPathComponent(timelineFileName)
+        try JSONEncoder().encode(timeline).write(to: url, options: .atomic)
+        AppPaths.protectFile(url)
+    }
+
+    /// Rebuilds the transcript's lines from timeline.json with the current
+    /// rules, without the model or the audio. Keeps the voices' names and any
+    /// "Speaker ?" line someone named by hand. False when the meeting has no
+    /// timeline (transcribed before it was kept).
+    @discardableResult
+    static func rebuildLines(in folder: URL) throws -> Bool {
+        guard let timeline = readTimeline(in: folder), let old = readTranscript(in: folder) else { return false }
+        var segments = timeline.segments(names: readSpeakers(in: folder)?.names ?? [:])
+        var byHand: [Double: String] = [:]
+        for s in old.segments where s.cluster == SegmentBuilder.unsureCluster {
+            if let name = s.speaker, !name.isEmpty { byHand[s.start] = name }
+        }
+        for i in segments.indices where segments[i].cluster == SegmentBuilder.unsureCluster {
+            if let name = byHand[(segments[i].start * 1000).rounded() / 1000] { segments[i].speaker = name }
+        }
+        let file = MeetingTranscriptFile(model: old.model, transcribedAt: old.transcribedAt, segments: segments)
+        if file != old { try writeTranscript(file, title: title(for: folder), in: folder) }
+        return true
+    }
+
+    /// Names the "Speaker ?" lines in [from, to] by hand (nil clears them).
+    /// Only those lines: no voice is learned from them.
+    static func nameUnsureLines(from: Double, to: Double, as name: String?, in folder: URL) throws {
+        guard var transcript = readTranscript(in: folder) else { return }
+        let cleaned = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        for i in transcript.segments.indices {
+            let s = transcript.segments[i]
+            guard s.cluster == SegmentBuilder.unsureCluster, s.start >= from - 0.001, s.end <= to + 0.001 else { continue }
+            transcript.segments[i].speaker = cleaned?.isEmpty == false ? cleaned : nil
+        }
+        try writeTranscript(transcript, title: title(for: folder), in: folder)
+    }
+
     /// Re-labels the transcript from speakers.json.
     static func applySpeakerNames(in folder: URL) throws {
         guard let speakers = readSpeakers(in: folder), let transcript = readTranscript(in: folder) else { return }

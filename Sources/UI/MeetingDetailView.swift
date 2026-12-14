@@ -184,7 +184,7 @@ struct MeetingDetailView: View {
             .popover(isPresented: Binding(get: { naming == turn.id }, set: { if !$0 { naming = nil } })) {
                 NameVoiceView(
                     coordinator: coordinator, meetingID: meeting.id, clusterID: turn.cluster ?? "",
-                    attendees: others, done: { naming = nil })
+                    lines: turn.start...turn.end, attendees: others, done: { naming = nil })
             }
         }
     }

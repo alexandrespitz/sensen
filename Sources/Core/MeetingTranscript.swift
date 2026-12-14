@@ -142,6 +142,17 @@ enum SegmentBuilder {
     static let pause = 0.8
     /// Segments longer than this break at the next word.
     static let maximumLength = 15.0
+    /// A stray mark this long after the words before it is dropped instead of
+    /// attached: it is more likely noise than the end of their sentence.
+    static let strayMarkLimit = 3.0
+    /// The cluster of a "them" line diarization heard no voice in and that
+    /// could not be given to anyone: shown as "Speaker ?", named line by line.
+    static let unsureCluster = "S?"
+    /// A voiceless line between two turns of one voice, each at most this far
+    /// away, is that voice's.
+    static let sandwichGap = 5.0
+    /// A voiceless line is the voice's when it is the only one this close.
+    static let nearbyWindow = 30.0
 
     /// With `turns`, a segment also breaks where the voice changes (at a word
     /// boundary), and each segment carries the cluster it mostly belongs to.
@@ -155,7 +166,7 @@ enum SegmentBuilder {
         func close() {
             guard let first = current.first, let last = current.last else { return }
             let text = normalize(current.map(\.text).joined())
-            if !text.isEmpty {
+            if !text.isEmpty && !isPunctuationOnly(text) {
                 var segment = TranscriptSegment(start: first.start, end: last.end, channel: channel, text: text)
                 if !turns.isEmpty { segment.cluster = dominantCluster(start: first.start, end: last.end, turns: turns) }
                 segments.append(segment)
@@ -164,6 +175,12 @@ enum SegmentBuilder {
         }
 
         for token in tokens.sorted(by: { $0.start < $1.start }) {
+            // A lone "?" or "." belongs to the words before it, however long
+            // the pause: on its own it is a line nobody can be given.
+            if isPunctuationOnly(token.text) {
+                if let last = current.last, token.start - last.end <= strayMarkLimit { current.append(token) }
+                continue
+            }
             let startsWord = token.text.hasPrefix(" ")
             let cluster = turns.isEmpty ? nil : clusterAt(token, turns: turns)
             if let last = current.last, let first = current.first {
@@ -182,7 +199,42 @@ enum SegmentBuilder {
             current.append(token)
         }
         close()
-        return segments
+        return turns.isEmpty ? segments : fillVoiceless(segments, turns: turns)
+    }
+
+    /// Gives each line diarization heard no voice in (a short, quiet "okay"
+    /// under the other side's speech, typically) to the voice around it when
+    /// that is clear, else marks it `unsureCluster`.
+    static func fillVoiceless(_ segments: [TranscriptSegment], turns: [SpeakerTurn]) -> [TranscriptSegment] {
+        let sorted = turns.sorted { $0.start < $1.start }
+        return segments.map { segment in
+            guard segment.cluster == nil else { return segment }
+            var filled = segment
+            filled.cluster = inferredCluster(start: segment.start, end: segment.end, turns: sorted) ?? unsureCluster
+            return filled
+        }
+    }
+
+    /// The voice a voiceless stretch most likely belongs to, or nil if unclear:
+    /// the same voice just before and just after it, or the only voice nearby.
+    static func inferredCluster(start: Double, end: Double, turns: [SpeakerTurn]) -> String? {
+        let middle = (start + end) / 2
+        let before = turns.filter { $0.end <= middle }.max { $0.end < $1.end }
+        let after = turns.filter { $0.start >= middle }.min { $0.start < $1.start }
+        if let before, let after, before.cluster == after.cluster,
+           start - before.end <= sandwichGap, after.start - end <= sandwichGap
+        {
+            return before.cluster
+        }
+        let nearby = Set(turns.filter { $0.end >= start - nearbyWindow && $0.start <= end + nearbyWindow }.map(\.cluster))
+        return nearby.count == 1 ? nearby.first : nil
+    }
+
+    /// True for text made only of punctuation or symbols, like "?" or " .".
+    static func isPunctuationOnly(_ text: String) -> Bool {
+        let scalars = text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }
+        return !scalars.isEmpty
+            && scalars.allSatisfy { CharacterSet.punctuationCharacters.contains($0) || CharacterSet.symbols.contains($0) }
     }
 
     /// The turn under a token's middle, else the nearest one within half a second.
@@ -264,6 +316,58 @@ enum MeetingTranscriber {
     }
 }
 
+// MARK: - Timeline
+
+/// timeline.json: what the model and the diarizer found, before it became
+/// lines. Kept so the lines can be rebuilt (when the line rules improve)
+/// without the slow passes, and without the audio, which is deleted after a while.
+struct MeetingTimeline: Codable, Equatable {
+
+    struct Token: Codable, Equatable {
+        var text: String
+        var start: Double
+        var end: Double
+        enum CodingKeys: String, CodingKey { case text = "t", start = "s", end = "e" }
+    }
+
+    struct Turn: Codable, Equatable {
+        var start: Double
+        var end: Double
+        var cluster: String
+        enum CodingKeys: String, CodingKey { case start = "s", end = "e", cluster = "c" }
+    }
+
+    var schemaVersion = 1
+    var me: [Token]
+    var them: [Token]
+    /// Voices on the "them" channel; nil when diarization did not run or failed.
+    var turns: [Turn]?
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion = "schema_version", me, them, turns
+    }
+
+    init(me: [TimedToken], them: [TimedToken], turns: [SpeakerTurn]?) {
+        func round(_ t: Double) -> Double { (t * 1000).rounded() / 1000 }
+        self.me = me.map { Token(text: $0.text, start: round($0.start), end: round($0.end)) }
+        self.them = them.map { Token(text: $0.text, start: round($0.start), end: round($0.end)) }
+        self.turns = turns?.map { Turn(start: round($0.start), end: round($0.end), cluster: $0.cluster) }
+    }
+
+    var meTokens: [TimedToken] { me.map { TimedToken(text: $0.text, start: $0.start, end: $0.end) } }
+    var themTokens: [TimedToken] { them.map { TimedToken(text: $0.text, start: $0.start, end: $0.end) } }
+    var speakerTurns: [SpeakerTurn] { (turns ?? []).map { SpeakerTurn(start: $0.start, end: $0.end, cluster: $0.cluster) } }
+
+    /// Both channels as lines, by the current rules. `names` puts names on
+    /// the "them" voices (cluster id → name).
+    func segments(names: [String: String?] = [:]) -> [TranscriptSegment] {
+        let me = SegmentBuilder.segments(from: meTokens, channel: .me)
+        var them = SegmentBuilder.segments(from: themTokens, channel: .them, turns: speakerTurns)
+        for i in them.indices { if let c = them[i].cluster, let n = names[c] { them[i].speaker = n } }
+        return SegmentBuilder.merge(me, them)
+    }
+}
+
 // MARK: - Files
 
 /// transcript.json, schema 1.
@@ -293,9 +397,11 @@ struct MeetingTranscriptFile: Codable, Equatable {
             try c.encodeIfPresent(cluster, forKey: .cluster)
         }
 
-        /// The name, else "Speaker 2" for an unnamed voice, else Me / Them.
+        /// The name, else "Speaker 2" for an unnamed voice, "Speaker ?" for
+        /// a line nobody could be given, else Me / Them.
         var label: String {
             if let speaker, !speaker.isEmpty { return speaker }
+            if cluster == SegmentBuilder.unsureCluster { return "Speaker ?" }
             if let cluster, let n = Int(cluster.dropFirst()) { return "Speaker \(n)" }
             return channel.label
         }

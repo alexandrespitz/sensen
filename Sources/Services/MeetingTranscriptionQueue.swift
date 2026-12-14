@@ -84,15 +84,15 @@ final class MeetingTranscriptionQueue {
             let channels = try Self.loadChannels(folder.appendingPathComponent(MeetingStore.audioFileName))
             outcome.audioSeconds = Double(channels.me.count) / 16000
 
-            let me = try await MeetingTranscriber.transcribe(channels.me, channel: .me, engine: engine,
-                progress: { report($0 * 0.45) })
+            let meTokens = try await MeetingTranscriber.tokens(
+                channels.me, engine: engine, progress: { report($0 * 0.45) })
             let themTokens = try await MeetingTranscriber.tokens(
                 channels.them, engine: engine, progress: { report(0.45 + $0 * 0.45) })
             report(0.9)
 
             // Who said what on the "them" channel. A failure here costs the
             // labels, never the transcript.
-            var turns: [SpeakerTurn] = []
+            var turns: [SpeakerTurn]?
             var speakers: MeetingSpeakers?
             if let diarizer, !themTokens.isEmpty {
                 do {
@@ -109,14 +109,15 @@ final class MeetingTranscriptionQueue {
                     Log.error("Diarization failed for \(folder.lastPathComponent): \(error.localizedDescription)")
                 }
             }
-            var them = SegmentBuilder.segments(from: themTokens, channel: .them, turns: turns)
+            let timeline = MeetingTimeline(me: meTokens, them: themTokens, turns: turns)
+            try MeetingStore.writeTimeline(timeline, in: folder)
+            var names: [String: String?] = [:]
             if let speakers {
-                let names = speakers.names
-                for i in them.indices { if let c = them[i].cluster, let n = names[c] { them[i].speaker = n } }
+                names = speakers.names
                 try MeetingStore.writeSpeakers(speakers, in: folder)
                 outcome.unknownSpeakers = speakers.unknown.count
             }
-            let segments = SegmentBuilder.merge(me, them)
+            let segments = timeline.segments(names: names)
 
             let file = MeetingTranscriptFile(model: engine.model, transcribedAt: Date(), segments: segments)
             try MeetingStore.writeTranscript(file, title: MeetingStore.title(for: folder), in: folder)

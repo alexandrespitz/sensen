@@ -15,6 +15,7 @@ import Foundation
 ///   sensen-cli tap-probe             can we create a keyboard tap right now?
 ///   sensen-cli meeting-record <s>    record a meeting (mic + system audio) headless
 ///   sensen-cli meeting-transcribe <dir>  write transcript.json / transcript.md
+///   sensen-cli meeting-relines <dir>     rebuild the lines from timeline.json, no model
 ///   sensen-cli diarize <wav>...          voices on the "them" channel, and how alike they are
 
 Log.echoToStdout = true
@@ -468,6 +469,15 @@ case "meeting-transcribe":
     if let md = try? String(contentsOf: folder.appendingPathComponent(MeetingStore.transcriptMarkdownName), encoding: .utf8) {
         print("\n" + md)
     }
+
+case "meeting-relines":
+    // Rebuilds a meeting's lines from its timeline.json with the current rules.
+    guard args.count > 1 else { fail("usage: sensen-cli meeting-relines <meeting-folder>") }
+    let folder = URL(fileURLWithPath: args[1], isDirectory: true)
+    do {
+        guard try MeetingStore.rebuildLines(in: folder) else { fail("no timeline.json in \(folder.path)") }
+        print("Rebuilt the lines of \(folder.lastPathComponent)")
+    } catch { fail(error.localizedDescription) }
 
 case "speaker-name":
     // Says who a voice in a meeting is, as the app's "Who is this?" card does.
